@@ -42,7 +42,7 @@ export default function App() {
           <Route path="/admin" element={<AdminLayout />}>
             <Route index element={<DashboardPage />} />
             <Route path="statistik" element={<StatsPage />} />
-            <Route path="veranstaltungen/neu" element={<EventFormPage />} />
+            <Route path="veranstaltungen/neu" element={<EventFormPage key="neu" />} />
             <Route path="veranstaltungen/:id" element={<EventFormPage />} />
             <Route path="veranstaltungen/:id/anmeldungen" element={<RegistrationsPage />} />
             <Route path="newsletter" element={<NewsletterPage />} />

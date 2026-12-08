@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import { api } from "../../lib/api.js";
 import { compressImage } from "../../lib/imageCompress.js";
 import RichTextEditor from "../../components/RichTextEditor.jsx";
@@ -30,13 +30,45 @@ function Section({ title, children }) {
   );
 }
 
+// Datum und Uhrzeit getrennt, damit das Datum allein reicht. Ohne Uhrzeit wird 00:00 gespeichert.
+function DateAndTime({ value, onChange, required, dateLabel }) {
+  const date = value.slice(0, 10);
+  const time = value.slice(11, 16) === "00:00" ? "" : value.slice(11, 16);
+  return (
+    <div className="grid grid-cols-[3fr_2fr] gap-2">
+      <div>
+        <label className="block text-sm font-medium mb-1 text-gray-300">{dateLabel}</label>
+        <input
+          required={required}
+          type="date"
+          className={inputClass}
+          value={date}
+          onChange={(e) => onChange(e.target.value ? `${e.target.value}T${time || "00:00"}` : "")}
+        />
+      </div>
+      <div>
+        <label className="block text-sm font-medium mb-1 text-gray-300">Uhrzeit (optional)</label>
+        <input
+          type="time"
+          disabled={!date}
+          className={`${inputClass} disabled:opacity-50`}
+          value={time}
+          onChange={(e) => onChange(`${date}T${e.target.value || "00:00"}`)}
+        />
+      </div>
+    </div>
+  );
+}
+
 export default function EventFormPage() {
   const { id } = useParams();
   const isNew = id === undefined;
   const navigate = useNavigate();
   const toast = useToast();
+  // Gesetzt, wenn die Seite über "Duplizieren" geöffnet wurde.
+  const duplicate = useLocation().state?.duplicate;
 
-  const [form, setForm] = useState({
+  const [form, setForm] = useState(duplicate?.form || {
     title: "",
     description: "",
     imageUrl: "",
@@ -62,7 +94,7 @@ export default function EventFormPage() {
     externalContactEmail: "",
     isOpen: true,
   });
-  const [buses, setBuses] = useState([emptyBus()]);
+  const [buses, setBuses] = useState(duplicate?.buses || [emptyBus()]);
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(!isNew);
   const [submitting, setSubmitting] = useState(false);
@@ -100,6 +132,7 @@ export default function EventFormPage() {
         thumbDataUrl: thumb,
         mediumDataUrl: medium,
         previousUrl: form.imageUrl || undefined,
+        eventId: id,
       });
       setForm((f) => ({ ...f, imageUrl: url }));
     } catch (err) {
@@ -113,7 +146,7 @@ export default function EventFormPage() {
     const previousUrl = form.imageUrl;
     setForm((f) => ({ ...f, imageUrl: "" }));
     if (previousUrl) {
-      api.delete("/admin/upload", { url: previousUrl }).catch(() => {});
+      api.delete("/admin/upload", { url: previousUrl, eventId: id }).catch(() => {});
     }
   }
 
@@ -189,6 +222,21 @@ export default function EventFormPage() {
     }
   }
 
+  // Öffnet "Neue Veranstaltung" vorausgefüllt. Gespeichert wird erst mit "Speichern".
+  function handleDuplicate() {
+    const copy = {
+      ...form,
+      title: `${form.title} (Kopie)`,
+      eventDate: "",
+      eventEndDate: "",
+      registrationDeadline: "",
+      isOpen: true,
+    };
+    const copiedBuses = buses.map(({ name, capacity, enabled }) => ({ name, capacity, enabled }));
+    navigate("/admin/veranstaltungen/neu", { state: { duplicate: { form: copy, buses: copiedBuses } } });
+    window.scrollTo(0, 0);
+  }
+
   if (loading) {
     return (
       <div className="max-w-2xl">
@@ -200,9 +248,24 @@ export default function EventFormPage() {
 
   return (
     <div className="max-w-2xl">
-      <h1 className="text-2xl font-bold mb-6 text-gray-100">
-        {isNew ? "Neue Veranstaltung" : "Veranstaltung bearbeiten"}
-      </h1>
+      <div className="flex flex-wrap items-center justify-between gap-3 mb-6">
+        <h1 className="text-2xl font-bold text-gray-100">{isNew ? "Neue Veranstaltung" : "Veranstaltung bearbeiten"}</h1>
+        {!isNew && !error && (
+          <button
+            type="button"
+            onClick={handleDuplicate}
+            disabled={imageUploading}
+            className="rounded border border-gray-700 px-3 py-1.5 text-sm text-gray-300 hover:bg-gray-800 disabled:opacity-50"
+          >
+            Duplizieren
+          </button>
+        )}
+      </div>
+      {isNew && duplicate && (
+        <p className="mb-4 rounded-lg border border-sky-800 bg-sky-950/40 p-3 text-sm text-sky-200">
+          Das ist eine Kopie, sie ist noch nicht gespeichert. Titel anpassen, Datum eintragen und dann speichern.
+        </p>
+      )}
 
       <form onSubmit={handleSubmit} className="space-y-0 bg-gray-900 border border-gray-800 rounded-lg p-6">
         <Section title="Grunddaten">
@@ -287,12 +350,10 @@ export default function EventFormPage() {
 
           {form.comingSoon && (
             <div>
-              <label className="block text-sm font-medium mb-1 text-gray-300">Datum &amp; Startzeit (optional)</label>
-              <input
-                type="datetime-local"
-                className={inputClass}
+              <DateAndTime
+                dateLabel="Datum (optional)"
                 value={form.eventDate}
-                onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
+                onChange={(eventDate) => setForm({ ...form, eventDate })}
               />
               <p className="text-xs text-gray-500 mt-1">
                 Falls schon bekannt, wird das Datum auf der Kachel angezeigt, auch wenn die Anmeldung noch nicht
@@ -385,17 +446,15 @@ export default function EventFormPage() {
               </label>
 
               <div className="grid grid-cols-2 gap-4">
-                <div>
-                  <label className="block text-sm font-medium mb-1 text-gray-300">Datum &amp; Startzeit</label>
-                  <input
+                <div className="col-span-2">
+                  <DateAndTime
                     required
-                    type="datetime-local"
-                    className={inputClass}
+                    dateLabel="Datum"
                     value={form.eventDate}
-                    onChange={(e) => setForm({ ...form, eventDate: e.target.value })}
+                    onChange={(eventDate) => setForm({ ...form, eventDate })}
                   />
                 </div>
-                <div>
+                <div className="col-span-2 sm:col-span-1">
                   <label className="block text-sm font-medium mb-1 text-gray-300">Ende (optional)</label>
                   <input
                     type="datetime-local"

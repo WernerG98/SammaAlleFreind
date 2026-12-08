@@ -10,6 +10,7 @@ import StickyCta from "../components/StickyCta.jsx";
 import AttendeesStrip from "../components/AttendeesStrip.jsx";
 import { formatDeadlineHint } from "../lib/deadline.js";
 import { useToast } from "../components/Toast.jsx";
+import { timeSuffix } from "../lib/eventTime.js";
 
 function EventFlyer({ event }) {
   if (!event.imageUrl) return null;
@@ -323,13 +324,7 @@ export default function EventPage() {
               month: "2-digit",
               year: "numeric",
             })}
-            ,{" "}
-            {new Date(event.eventDate).toLocaleTimeString("de-DE", {
-              timeZone: "Europe/Berlin",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}{" "}
-            Uhr
+            {timeSuffix(event.eventDate)}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -451,13 +446,7 @@ export default function EventPage() {
               month: "2-digit",
               year: "numeric",
             })}
-            ,{" "}
-            {new Date(event.eventDate).toLocaleTimeString("de-DE", {
-              timeZone: "Europe/Berlin",
-              hour: "2-digit",
-              minute: "2-digit",
-            })}{" "}
-            Uhr
+            {timeSuffix(event.eventDate)}
           </p>
         )}
         <div className="flex flex-wrap gap-2">
@@ -510,13 +499,7 @@ export default function EventPage() {
           month: "2-digit",
           year: "numeric",
         })}
-        ,{" "}
-        {new Date(event.eventDate).toLocaleTimeString("de-DE", {
-          timeZone: "Europe/Berlin",
-          hour: "2-digit",
-          minute: "2-digit",
-        })}{" "}
-        Uhr
+        {timeSuffix(event.eventDate)}
       </p>
       <div className="flex flex-wrap gap-2">
         <AddToCalendarButton event={event} />

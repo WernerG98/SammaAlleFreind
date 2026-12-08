@@ -7,6 +7,7 @@ import CapacityBar from "../components/CapacityBar.jsx";
 import { EventCardSkeleton } from "../components/Skeleton.jsx";
 import { formatDeadlineHint } from "../lib/deadline.js";
 import AttendeesStrip from "../components/AttendeesStrip.jsx";
+import { timeSuffix, hasStartTime, eventStartCutoff } from "../lib/eventTime.js";
 
 const COUNTDOWN_THRESHOLD_DAYS = 14;
 const EVENTS_CACHE_KEY = "events-cache-v1";
@@ -52,6 +53,11 @@ function formatCountdown(eventDate) {
   const diffMs = new Date(eventDate).getTime() - Date.now();
   if (diffMs <= 0) return null;
   if (diffMs > COUNTDOWN_THRESHOLD_DAYS * 86400000) return null;
+  // Ohne Uhrzeit nur in Tagen zählen, Stunden wären erfunden.
+  if (!hasStartTime(eventDate)) {
+    const wholeDays = Math.ceil(diffMs / 86400000);
+    return `noch ${wholeDays} Tag${wholeDays === 1 ? "" : "e"}`;
+  }
 
   const days = Math.floor(diffMs / 86400000);
   if (days >= 1) return `noch ${days} Tag${days === 1 ? "" : "e"}`;
@@ -192,13 +198,7 @@ function FeaturedEvent({ event, countdown }) {
             month: "2-digit",
             year: "numeric",
           })}
-          ,{" "}
-          {new Date(event.eventDate).toLocaleTimeString("de-DE", {
-            timeZone: "Europe/Berlin",
-            hour: "2-digit",
-            minute: "2-digit",
-          })}{" "}
-          Uhr
+          {timeSuffix(event.eventDate)}
           {countdown && (
             <span
               className={`ml-2 text-xs font-semibold text-teal-300 ${isUrgentCountdown(countdown) ? "animate-pulse" : ""}`}
@@ -285,7 +285,7 @@ export default function HomePage() {
           (event) =>
             ["open", "closed", "public"].includes(event.meta.status) &&
             event.eventDate &&
-            new Date(event.eventDate).getTime() > Date.now()
+            eventStartCutoff(event.eventDate).getTime() > Date.now()
         )
       : null;
   const listEvents = featured ? visibleEvents.filter((event) => event.id !== featured.id) : visibleEvents;
@@ -422,13 +422,7 @@ export default function HomePage() {
                           month: "2-digit",
                           year: "numeric",
                         })}
-                        ,{" "}
-                        {new Date(event.eventDate).toLocaleTimeString("de-DE", {
-                          timeZone: "Europe/Berlin",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}{" "}
-                        Uhr
+                        {timeSuffix(event.eventDate)}
                         {countdown && (
                           <span className={`ml-2 text-xs font-semibold text-amber-300 ${isUrgentCountdown(countdown) ? "animate-pulse" : ""}`}>
                             ⏳ {countdown}
@@ -489,13 +483,7 @@ export default function HomePage() {
                           month: "2-digit",
                           year: "numeric",
                         })}
-                        ,{" "}
-                        {new Date(event.eventDate).toLocaleTimeString("de-DE", {
-                          timeZone: "Europe/Berlin",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}{" "}
-                        Uhr
+                        {timeSuffix(event.eventDate)}
                         {countdown && (
                           <span className={`ml-2 text-xs font-semibold text-gray-400 ${isUrgentCountdown(countdown) ? "animate-pulse" : ""}`}>
                             ⏳ {countdown}
@@ -554,13 +542,7 @@ export default function HomePage() {
                           month: "2-digit",
                           year: "numeric",
                         })}
-                        ,{" "}
-                        {new Date(event.eventDate).toLocaleTimeString("de-DE", {
-                          timeZone: "Europe/Berlin",
-                          hour: "2-digit",
-                          minute: "2-digit",
-                        })}{" "}
-                        Uhr
+                        {timeSuffix(event.eventDate)}
                         {countdown && (
                           <span className={`ml-2 text-xs font-semibold text-teal-300 ${isUrgentCountdown(countdown) ? "animate-pulse" : ""}`}>
                             ⏳ {countdown}
@@ -625,13 +607,7 @@ export default function HomePage() {
                       month: "2-digit",
                       year: "numeric",
                     })}
-                    ,{" "}
-                    {new Date(event.eventDate).toLocaleTimeString("de-DE", {
-                      timeZone: "Europe/Berlin",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })}{" "}
-                    Uhr
+                    {timeSuffix(event.eventDate)}
                     {countdown && (
                       <span
                         className={`ml-2 text-xs font-semibold ${closed ? "text-red-300" : "text-teal-300"} ${isUrgentCountdown(countdown) ? "animate-pulse" : ""}`}

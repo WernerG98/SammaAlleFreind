@@ -1,12 +1,13 @@
 import { requireAdmin } from "../_lib/auth.js";
-import { uploadImageDataUrl, deleteImageIfManaged } from "../_lib/blob.js";
+import { uploadImageDataUrl } from "../_lib/blob.js";
+import { deleteImageIfUnused } from "../_lib/db.js";
 
 export default async function handler(req, res) {
   const session = await requireAdmin(req, res);
   if (!session) return;
 
   if (req.method === "POST") {
-    const { dataUrl, thumbDataUrl, mediumDataUrl, previousUrl } = req.body || {};
+    const { dataUrl, thumbDataUrl, mediumDataUrl, previousUrl, eventId } = req.body || {};
     if (!dataUrl) {
       return res.status(400).json({ error: "Kein Bild übermittelt." });
     }
@@ -14,7 +15,7 @@ export default async function handler(req, res) {
     try {
       const url = await uploadImageDataUrl(dataUrl, { thumbDataUrl, mediumDataUrl });
       if (previousUrl && previousUrl !== url) {
-        await deleteImageIfManaged(previousUrl);
+        await deleteImageIfUnused(previousUrl, eventId);
       }
       return res.status(200).json({ url });
     } catch (err) {
@@ -23,8 +24,8 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "DELETE") {
-    const { url } = req.body || {};
-    await deleteImageIfManaged(url);
+    const { url, eventId } = req.body || {};
+    await deleteImageIfUnused(url, eventId);
     return res.status(200).json({ success: true });
   }
 

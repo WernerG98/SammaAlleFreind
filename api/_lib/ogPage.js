@@ -1,4 +1,5 @@
 import { mediumUrlFor } from "./blob.js";
+import { timeSuffix } from "../../src/lib/eventTime.js";
 
 const SITE_NAME = "SammaAlleFreind";
 const DEFAULT_DESCRIPTION =
@@ -57,11 +58,7 @@ export function buildEventOgHtml(event, slug) {
             day: "2-digit",
             month: "2-digit",
             year: "numeric",
-          })}, ${date.toLocaleTimeString("de-DE", {
-            timeZone: "Europe/Berlin",
-            hour: "2-digit",
-            minute: "2-digit",
-          })} Uhr`
+          })}${timeSuffix(date)}`
         );
       }
       if (event.pricePerPerson) {

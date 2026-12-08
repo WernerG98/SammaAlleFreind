@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../../lib/api.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
+import { timeSuffix } from "../../lib/eventTime.js";
 
 const EVENT_RETENTION_DAYS = 7;
 
@@ -149,11 +150,7 @@ export default function DashboardPage() {
                 {event.eventDate
                   ? `${new Date(event.eventDate).toLocaleDateString("de-DE", {
                       timeZone: "Europe/Berlin",
-                    })}, ${new Date(event.eventDate).toLocaleTimeString("de-DE", {
-                      timeZone: "Europe/Berlin",
-                      hour: "2-digit",
-                      minute: "2-digit",
-                    })} Uhr`
+                    })}${timeSuffix(event.eventDate)}`
                   : "Datum offen"}{" "}
                 ·{" "}
                 {event._count.registrations} Anmeldungen · {event.buses.length} Slot(s)

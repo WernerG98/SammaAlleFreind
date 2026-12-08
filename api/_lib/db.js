@@ -1,5 +1,6 @@
 import { PrismaClient } from "@prisma/client";
 import { deleteImageIfManaged, thumbUrlFor, mediumUrlFor } from "./blob.js";
+import { eventStartCutoff } from "../../src/lib/eventTime.js";
 
 // Serverless functions can be invoked repeatedly in the same process;
 // reuse a single PrismaClient instance to avoid exhausting DB connections.
@@ -38,7 +39,16 @@ export async function cleanupExpiredEvents() {
   if (expired.length === 0) return;
 
   await prisma.event.deleteMany({ where: { id: { in: expired.map((e) => e.id) } } });
-  await Promise.all(expired.map((e) => deleteImageIfManaged(e.imageUrl)));
+  await Promise.all(expired.map((e) => deleteImageIfUnused(e.imageUrl)));
+}
+
+// Duplizierte Veranstaltungen teilen sich das Flyer-Bild: nur löschen, wenn es keine andere mehr nutzt.
+export async function deleteImageIfUnused(url, exceptEventId) {
+  if (!url) return;
+  const others = await prisma.event.count({
+    where: { imageUrl: url, ...(exceptEventId ? { id: { not: exceptEventId } } : {}) },
+  });
+  if (others === 0) await deleteImageIfManaged(url);
 }
 
 // Ende ist optional und nur sinnvoll, wenn es auch einen Beginn gibt.
@@ -51,7 +61,7 @@ export function isRegistrationOpen(event) {
   if (event.noRegistrationRequired) return false;
   if (!event.isOpen) return false;
   if (event.registrationDeadline && new Date() > new Date(event.registrationDeadline)) return false;
-  if (event.eventDate && new Date() > new Date(event.eventDate)) return false;
+  if (event.eventDate && new Date() > eventStartCutoff(event.eventDate)) return false;
   return true;
 }
 

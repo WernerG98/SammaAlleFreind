@@ -1,4 +1,5 @@
 import { Resend } from "resend";
+import { timeSuffix } from "../../src/lib/eventTime.js";
 
 const apiKey = process.env.RESEND_API_KEY;
 const resend = apiKey ? new Resend(apiKey) : null;
@@ -58,11 +59,7 @@ export function buildConfirmationEmailHtml({ firstName, names, event, busName, i
     <p><strong>Veranstaltung:</strong> ${event.title}<br/>
     <strong>Datum:</strong> ${new Date(event.eventDate).toLocaleDateString("de-DE", {
       timeZone: "Europe/Berlin",
-    })}, ${new Date(event.eventDate).toLocaleTimeString("de-DE", {
-      timeZone: "Europe/Berlin",
-      hour: "2-digit",
-      minute: "2-digit",
-    })} Uhr</p>
+    })}${timeSuffix(event.eventDate)}</p>
     ${externalOrganizerNote(event)}
   `;
 }

@@ -1,3 +1,5 @@
+import { hasStartTime } from "./eventTime.js";
+
 function pad(n) {
   return String(n).padStart(2, "0");
 }
@@ -14,6 +16,10 @@ function toIcsDate(date) {
     pad(d.getUTCSeconds()) +
     "Z"
   );
+}
+
+function toIcsDay(date) {
+  return date.toLocaleDateString("sv-SE", { timeZone: "Europe/Berlin" }).replaceAll("-", "");
 }
 
 function escapeIcsText(text) {
@@ -45,8 +51,13 @@ export function downloadEventIcs(event) {
     "BEGIN:VEVENT",
     `UID:${event.id}@sammaallefreind.de`,
     `DTSTAMP:${toIcsDate(new Date())}`,
-    `DTSTART:${toIcsDate(start)}`,
-    `DTEND:${toIcsDate(end)}`,
+    ...(hasStartTime(start)
+      ? [`DTSTART:${toIcsDate(start)}`, `DTEND:${toIcsDate(end)}`]
+      : // Ohne Uhrzeit als ganztägiger Termin (DTEND ist bei ganzen Tagen exklusiv).
+        [
+          `DTSTART;VALUE=DATE:${toIcsDay(start)}`,
+          `DTEND;VALUE=DATE:${toIcsDay(new Date((customEnd && customEnd > start ? customEnd : start).getTime() + 86400000))}`,
+        ]),
     `SUMMARY:${escapeIcsText(event.title)}`,
     ...(event.description ? [`DESCRIPTION:${escapeIcsText(stripHtml(event.description))}`] : []),
     `URL:${pageUrl}`,
