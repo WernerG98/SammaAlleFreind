@@ -72,7 +72,7 @@ function AddLatecomer({ trainId, helper, setError, onAdded }) {
   const [adult, setAdult] = useState(false);
   async function submit(e) {
     e.preventDefault();
-    const { token, error } = await run("createBooking", { email: "", adult, people: [{ ...name, trains: [trainId] }] }, helper);
+    const { token, error } = await run("createBooking", { email: "", people: [{ ...name, trains: [trainId] }] }, helper);
     if (error) return setError(error);
     if (paid) await run("confirmPayment", token, { by: helper, text: "Zahlung auf dem Handy gesehen" });
     setError("");

@@ -69,8 +69,8 @@ async function runGuest(event, { action, args, token }) {
   if (action === "createBooking") {
     if (!event.isOpen) throw new RuleError("Die Anmeldung ist geschlossen.");
     mustBePayable(event);
-    const [{ email, people, adult, address }] = args;
-    return change(event.id, (state) => createBooking(state, { email, people, adult, address }));
+    const [{ email, people, accepted, address }] = args;
+    return change(event.id, (state) => createBooking(state, { email, people, accepted, address }));
   }
   if (["addTrains", "upgradeToAllIn"].includes(action)) mustBePayable(event);
   if (action === "choosePayment") mustBePayable(event, args[0]);

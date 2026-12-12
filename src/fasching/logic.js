@@ -17,7 +17,7 @@ export const ALL_IN_UNTIL = new Date(Date.parse(`${TRAINS[0].date}T00:00:00Z`) -
 export const ON_SITE_EXTRA = 5; // Aufschlag für Nachzügler, die nach dem Anmeldeschluss zu den Helfern kommen
 export const CLOSE_HOUR = 20; // online anmelden bis zum Vorabend um diese Uhrzeit
 export const HOLD_MINUTES = 30;
-export const MIN_AGE = 18;
+export const REFUND_DAYS_BEFORE = 14; // Geld zurück bis so viele Tage vor dem Zug, danach nur noch tauschen oder weitergeben
 export const MAX_PEOPLE = 10; // pro Anmeldung auf einmal
 export const CHANGE_DAYS_BEFORE = 2; // Tauschen, Weitergeben und Überweisen bis so viele Tage vorher
 
@@ -134,7 +134,7 @@ function reserve(state, trainId, byHelper = false) {
 }
 
 /** Neue Anmeldung. people: [{ firstName, lastName, allIn, trains: [id, …] }] */
-export function createBooking(prev, { email, people, adult, address }, by = "Gast") {
+export function createBooking(prev, { email, people, accepted, address }, by = "Gast") {
   const state = copy(prev);
   const mail = String(email || "").trim().toLowerCase();
   if (by === "Gast" && (mail.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))) fail("Bitte eine gültige E-Mail-Adresse eintragen.");
@@ -143,7 +143,7 @@ export function createBooking(prev, { email, people, adult, address }, by = "Gas
   }
   if (!people.length) fail("Es fehlt mindestens eine Person.");
   if (people.length > MAX_PEOPLE) fail(`Bitte höchstens ${MAX_PEOPLE} Personen auf einmal anmelden.`);
-  if (!adult) fail(`Mitfahren geht erst ab ${MIN_AGE}. Bitte das Alter bestätigen.`);
+  if (by === "Gast" && !accepted) fail("Bitte die Bedingungen bestätigen.");
   const booking = { token: randomId(), code: `FA-${String(state.nextCode).padStart(3, "0")}`, email: mail, address: people.some((p) => p.allIn) ? cleanAddress(address) : null, persons: [], payments: [], log: [] };
   state.nextCode += 1;
   state.bookings.push(booking);
@@ -356,7 +356,6 @@ export function passOn(prev, token, personId, trainId, name) {
   const firstName = cleanName(name.firstName);
   const lastName = cleanName(name.lastName);
   if (!firstName || !lastName) fail("Bitte Vor- und Nachnamen eintragen.");
-  if (!name.adult) fail(`Mitfahren geht erst ab ${MIN_AGE}. Bitte das Alter bestätigen.`);
   const same = (p) => fullName(p).toLowerCase() === `${firstName} ${lastName}`.toLowerCase();
   if (same(person)) fail("Das ist derselbe Name.");
   let receiver = booking.persons.find(same);
@@ -382,7 +381,6 @@ export function passOnAllIn(prev, token, personId, name) {
   const firstName = cleanName(name.firstName);
   const lastName = cleanName(name.lastName);
   if (!firstName || !lastName) fail("Bitte Vor- und Nachnamen eintragen.");
-  if (!name.adult) fail(`Mitfahren geht erst ab ${MIN_AGE}. Bitte das Alter bestätigen.`);
   const before = fullName(person);
   Object.assign(person, { firstName, lastName });
   log(booking, `All-Inclusive: von ${before} an ${fullName(person)} weitergegeben`);

@@ -191,7 +191,7 @@ export default function PaymentPage() {
           <p>
             <span aria-hidden="true">✏️ </span>
             <strong className="text-gray-100">Deine Anmeldung kannst du jederzeit bearbeiten:</strong> Auf der
-            Veranstaltungsseite unter „Bereits angemeldet?“ deine E-Mail-Adresse eingeben, dann kannst du den Slot
+            Veranstaltungsseite unter „Schon angemeldet?“ deine E-Mail-Adresse eingeben, dann kannst du den Slot
             ändern, stornieren oder diesen Zahlungslink nochmal aufrufen.
           </p>
           <Link

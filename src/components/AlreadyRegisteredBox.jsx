@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { api } from "../lib/api.js";
 import { useToast } from "./Toast.jsx";
+import HighlightRow from "./HighlightRow.jsx";
 
 function FoundRegistrationCard({ registration, commentsEnabled, buses, selected, onToggleSelect, onBusChanged }) {
   const navigate = useNavigate();
@@ -176,25 +177,15 @@ export default function AlreadyRegisteredBox({ slug }) {
 
   if (!open) {
     return (
-      <button
-        type="button"
-        onClick={() => setOpen(true)}
-        className="mt-4 w-full flex items-center gap-3 text-left bg-teal-950/40 border border-teal-800 hover:border-teal-600 hover:bg-teal-950/60 rounded-lg px-4 py-3 active:scale-[0.99] transition-all"
-      >
-        <span className="text-xl shrink-0" aria-hidden="true">
-          ✏️
-        </span>
-        <span className="text-sm text-teal-300">
-          <strong className="font-semibold text-teal-200">Bereits angemeldet?</strong> Hier deine Anmeldung
-          bearbeiten, stornieren oder nochmal zum Bezahlungslink.
-        </span>
-      </button>
+      <HighlightRow onClick={() => setOpen(true)} title="Schon angemeldet?" className="mt-6">
+        Hier deine Daten bearbeiten, stornieren oder nochmal zum Bezahllink
+      </HighlightRow>
     );
   }
 
   return (
-    <div className="mt-4 bg-gray-900 border border-gray-800 rounded-xl p-5 shadow-sm">
-      <h2 className="font-semibold text-gray-100 mb-2">Bereits angemeldet?</h2>
+    <div className="mt-6 bg-gray-900 border-2 border-teal-500 rounded-xl p-5 shadow-sm">
+      <h2 className="font-bold text-white mb-2">Schon angemeldet?</h2>
 
       {registrations ? (
         <div className="space-y-3">

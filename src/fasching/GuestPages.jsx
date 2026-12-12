@@ -1,12 +1,13 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api.js";
+import HighlightRow from "../components/HighlightRow.jsx";
 import {
-  ALL_IN_UNTIL, allInBlocked, allInOpen, canAdd, canChange, canTransfer, CLOSE_HOUR, fullName, MAX_PEOPLE, newDue, newItems, ON_SITE_EXTRA,
-  onlineOpen, openItems, openPayments, personDue, PRICE_ALL_IN, PRICE_ALL_SINGLE, priceFor, seatsLeft, trainById, trainPrice, TRAINS,
+  ALL_IN_UNTIL, allInBlocked, allInOpen, canAdd, canChange, canTransfer, CHANGE_DAYS_BEFORE, CLOSE_HOUR, fullName, MAX_PEOPLE, newDue, newItems, ON_SITE_EXTRA,
+  onlineOpen, openItems, openPayments, personDue, PRICE_ALL_IN, PRICE_ALL_SINGLE, priceFor, REFUND_DAYS_BEFORE, seatsLeft, trainById, trainPrice, TRAINS,
 } from "./logic.js";
 import { useFasching } from "./store.jsx";
-import { AddressFields, AdultCheck, Band, Card, CopyRow, emptyAddress, ErrorText, euro, formatDate, LinkRow, NameFields, inputClass, primaryClass, smallClass } from "./ui.jsx";
+import { AddressFields, Band, Card, CopyRow, emptyAddress, ErrorText, euro, formatDate, LinkRow, NameFields, inputClass, primaryClass, smallClass } from "./ui.jsx";
 
 const ALL_IDS = TRAINS.map((t) => t.id);
 const emptyPerson = () => ({ firstName: "", lastName: "", allIn: false, trains: [] });
@@ -68,7 +69,7 @@ export function SignupPage({ children }) {
   const navigate = useNavigate();
   const [people, setPeople] = useState([emptyPerson()]);
   const [email, setEmail] = useState("");
-  const [adult, setAdult] = useState(false);
+  const [accepted, setAccepted] = useState(false);
   const [address, setAddress] = useState(emptyAddress);
   const [error, setError] = useState("");
 
@@ -79,7 +80,7 @@ export function SignupPage({ children }) {
 
   async function submit(e) {
     e.preventDefault();
-    const { token, error: message } = await run("createBooking", { email, people, adult, address });
+    const { token, error: message } = await run("createBooking", { email, people, accepted, address });
     if (message) setError(message);
     else navigate(`${base}/zahlung/${token}`);
   }
@@ -92,10 +93,10 @@ export function SignupPage({ children }) {
         {children}
         <h2 id="anmelden" className="mt-8 scroll-mt-20 text-xl font-bold text-gray-100">Anmelden</h2>
         <p className="mt-1 text-gray-400">
-          Fünf Züge, einzeln oder als All-Inclusive. Getränke sind immer dabei. Mitfahren ab 18.
+          Fünf Züge, einzeln oder als All-Inclusive. Getränke sind immer dabei. Mitfahren ab 18, nimm bitte den Ausweis mit.
           Anmelden geht bis zum Vorabend um {CLOSE_HOUR} Uhr. Danach nur noch direkt bei uns und {euro(ON_SITE_EXTRA)} teurer.
         </p>
-        <LinkRow to={`${base}/link`} title="Schon angemeldet?" className="mt-4">Zug dazunehmen, tauschen oder weitergeben</LinkRow>
+        <HighlightRow to={`${base}/link`} title="Schon angemeldet?" className="mt-4">Zug dazunehmen, tauschen oder weitergeben</HighlightRow>
       </div>
 
       {people.map((person, index) => {
@@ -159,12 +160,23 @@ export function SignupPage({ children }) {
         <label className="block text-sm text-gray-300 mb-1" htmlFor="email">E-Mail</label>
         <input id="email" required type="email" autoComplete="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} />
         <p className="mt-2 text-sm text-gray-400">Dahin schicken wir die Bezahldaten und deinen persönlichen Link.</p>
-        <div className="mt-4">
-          <AdultCheck checked={adult} onChange={setAdult}>
-            {people.length > 1 ? "Wir sind alle mindestens 18 Jahre alt." : "Ich bin mindestens 18 Jahre alt."} Den Ausweis bitte am Zugtag mitnehmen.
-          </AdultCheck>
-        </div>
       </Card>
+
+      <div className="space-y-2 rounded-lg border border-amber-800 bg-amber-950/40 p-4 text-sm text-amber-200">
+        <p>
+          Das Geld wird nur bis {REFUND_DAYS_BEFORE} Tage vor dem jeweiligen Zug zurückerstattet, bei All-Inclusive bis {UNTIL}. Danach
+          ist eine Rückerstattung nicht mehr möglich. Schreib uns dafür über das Kontaktformular auf der Startseite.
+        </p>
+        <p>Weitergeben kannst du deinen Platz bis {CHANGE_DAYS_BEFORE} Tage vorher, einzelne Züge auch tauschen.</p>
+        <p>
+          Bezahlt wird nach der Anmeldung per PayPal oder Überweisung. Fest dabei bist du erst, wenn deine Zahlung bei uns
+          angekommen und bestätigt ist.
+        </p>
+        <label className="flex items-center gap-3 pt-1 font-medium">
+          <input required type="checkbox" className="h-5 w-5 shrink-0 accent-teal-500" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
+          Ich habe das gelesen und bin einverstanden.
+        </label>
+      </div>
 
       <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-gray-900 border-t border-gray-800 space-y-2">
         <ErrorText>{error}</ErrorText>
@@ -176,7 +188,6 @@ export function SignupPage({ children }) {
           </p>
           <button type="submit" disabled={total === 0 || !ready} className={primaryClass}>Weiter zum Bezahlen</button>
         </div>
-        <p className="text-xs text-gray-500">Kein Geld zurück. Weitergeben geht bis 2 Tage vorher, einzelne Züge kannst du auch tauschen.</p>
       </div>
     </form>
   );
@@ -306,7 +317,7 @@ export function PaymentPage() {
 function PaidTrain({ person, train, report }) {
   const { state, run } = useFasching();
   const [mode, setMode] = useState(null);
-  const [name, setName] = useState({ firstName: "", lastName: "", adult: false });
+  const [name, setName] = useState({ firstName: "", lastName: "" });
   const entry = person.trains[train.id];
   const changeable = !entry.band && !entry.swapTo && canChange(train.id, state.today) && !person.allIn;
   const targets = TRAINS.filter((t) => !person.trains[t.id] && onlineOpen(t.id, state) && seatsLeft(state, t.id) > 0);
@@ -350,7 +361,6 @@ function PaidTrain({ person, train, report }) {
         >
           <p className="text-sm text-gray-400">Wer fährt stattdessen mit? Bezahlt bleibt bezahlt.</p>
           <NameFields value={name} onChange={setName} />
-          <AdultCheck checked={name.adult} onChange={(adult) => setName({ ...name, adult })}>Die Person ist mindestens 18 Jahre alt.</AdultCheck>
           <button type="submit" className={smallClass}>Platz weitergeben</button>
         </form>
       )}
@@ -361,7 +371,7 @@ function PaidTrain({ person, train, report }) {
 function AllInStatus({ state, booking, person, onUpgrade, onPassOn, onCancel }) {
   const [open, setOpen] = useState(false);
   const [address, setAddress] = useState(booking.address || emptyAddress);
-  const [name, setName] = useState({ firstName: "", lastName: "", adult: false });
+  const [name, setName] = useState({ firstName: "", lastName: "" });
   const box = "mb-3 rounded-lg border border-gray-700 px-3 py-3 flex items-center gap-3";
   if (person.allIn?.state === "paid") {
     const { address: to } = booking;
@@ -385,7 +395,6 @@ function AllInStatus({ state, booking, person, onUpgrade, onPassOn, onCancel }) 
           >
             <p className="text-sm text-gray-400">All-Inclusive geht nur ganz auf jemand anderen über. Das Band gibst du selbst weiter.</p>
             <NameFields value={name} onChange={setName} />
-            <AdultCheck checked={name.adult} onChange={(adult) => setName({ ...name, adult })}>Die Person ist mindestens 18 Jahre alt.</AdultCheck>
             <button type="submit" className={smallClass}>All-Inclusive weitergeben</button>
           </form>
         )}

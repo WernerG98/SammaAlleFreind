@@ -9,13 +9,13 @@ const setToday = (state, value) => {
   return { state: { ...state, today, late: late === "spät" } };
 };
 const book = (state, trains, firstName = "Anna", email = `${firstName}@x.de`) =>
-  L.createBooking(state, { adult: true, email, people: [{ firstName, lastName: "M", trains }] });
+  L.createBooking(state, { accepted: true, email, people: [{ firstName, lastName: "M", trains }] });
 const pay = (state, token) => L.confirmPayment(state, token, { by: "PayPal", text: "bezahlt" });
 const ALL = L.TRAINS.map((t) => t.id);
 
 const ADDRESS = { street: "Musterweg 1", zip: "12345", city: "Musterstadt" };
 const bookAllIn = (state, firstName = "Anna") =>
-  L.createBooking(state, { adult: true, email: `${firstName}@x.de`, address: ADDRESS, people: [{ firstName, lastName: "M", trains: [], allIn: true }] });
+  L.createBooking(state, { accepted: true, email: `${firstName}@x.de`, address: ADDRESS, people: [{ firstName, lastName: "M", trains: [], allIn: true }] });
 
 function createSeed() {
   let state = empty();
@@ -23,7 +23,7 @@ function createSeed() {
   const add = (email, people, method, paid) => {
     const result = L.createBooking(state, {
       email,
-      adult: true,
+      accepted: true,
       address: { street: "Musterweg 1", zip: "12345", city: "Musterstadt" },
       people: people.map(([firstName, lastName, trains]) => ({ firstName, lastName, trains, allIn: trains === all })),
     });
@@ -84,7 +84,7 @@ test("Wechsel zu All-Inclusive rechnet Bezahltes an, Abbruch stellt den alten St
   const personId = booking.persons[0].id;
   ({ state, booking } = L.upgradeToAllIn(state, booking.token, personId, ADDRESS));
   assert.equal(L.bookingDue(booking), 50);
-  assert.throws(() => L.passOn(state, booking.token, personId, "massing", { firstName: "Max", lastName: "N", adult: true }), /All-Inclusive/);
+  assert.throws(() => L.passOn(state, booking.token, personId, "massing", { firstName: "Max", lastName: "N" }), /All-Inclusive/);
   for (const back of [L.expireHolds(state, Date.now() + 31 * 60000), L.cancelAllIn(state, booking.token, personId).state]) {
     const person = back.bookings[0].persons[0];
     assert.equal(person.allIn, null);
@@ -118,7 +118,7 @@ test("Tausch in den teureren Zug kostet die Differenz, bis dahin gilt der alte",
   ({ state, booking } = L.swapTrain(state, token, personId, "triftern", "schoenau"));
   assert.equal(L.bookingDue(booking), 5);
   assert.equal(booking.persons[0].trains.triftern.state, "paid");
-  assert.throws(() => L.passOn(state, token, personId, "triftern", { firstName: "Max", lastName: "N", adult: true }), /Tausch/);
+  assert.throws(() => L.passOn(state, token, personId, "triftern", { firstName: "Max", lastName: "N" }), /Tausch/);
   const undone = [L.expireHolds(state, Date.now() + 31 * 60000), L.removeOpenTrain(state, token, personId, "schoenau").state, L.setBand(state, token, personId, "triftern", true, "Sepp").state];
   for (const back of undone) {
     assert.deepEqual(Object.keys(back.bookings[0].persons[0].trains), ["triftern"]);
@@ -140,7 +140,7 @@ test("Geschenkter Zug: auch hier kostet Schönau die Differenz", () => {
   let { state, booking } = book(empty(), ["triftern"]);
   const { token } = booking;
   ({ state } = pay(state, token));
-  ({ state, booking } = L.passOn(state, token, state.bookings[0].persons[0].id, "triftern", { firstName: "Max", lastName: "N", adult: true }));
+  ({ state, booking } = L.passOn(state, token, state.bookings[0].persons[0].id, "triftern", { firstName: "Max", lastName: "N" }));
   const max = booking.persons.find((p) => p.firstName === "Max");
   assert.equal(L.bookingDue(booking), 0);
   assert.equal(L.bookingDue(L.swapTrain(state, token, max.id, "triftern", "schoenau").booking), 5);
@@ -150,7 +150,7 @@ test("Geschenkter Zug: auch hier kostet Schönau die Differenz", () => {
 test("Online geht es bis zum Vorabend um 20 Uhr, danach nur über Helfer und 5 € teurer", () => {
   const before = empty("2027-01-30");
   const after = setToday(before, "2027-01-30 spät").state;
-  const helper = (state, trains) => L.createBooking(state, { adult: true, email: "", people: [{ firstName: "Spät", lastName: "M", trains }] }, "Helfer 1").booking;
+  const helper = (state, trains) => L.createBooking(state, { accepted: true, email: "", people: [{ firstName: "Spät", lastName: "M", trains }] }, "Helfer 1").booking;
   assert.equal(L.bookingDue(book(before, ["triftern"]).booking), 25);
   for (const state of [after, empty("2027-01-31")]) {
     assert.throws(() => book(state, ["triftern"]), /Vorabend um 20 Uhr/);
@@ -182,14 +182,14 @@ test("All-Inclusive nicht nach dem Stichtag, bei vollem Zug oder ohne Adresse", 
   assert.doesNotThrow(() => bookAllIn(empty("2027-01-17")));
   assert.throws(() => bookAllIn(empty("2027-01-18")), /14 Tage/);
   const people = [{ firstName: "A", lastName: "M", trains: [], allIn: true }];
-  assert.throws(() => L.createBooking(empty(), { adult: true, email: "a@x.de", people, address: { street: "Weg 1", zip: "123", city: "X" } }), /Postleitzahl/);
+  assert.throws(() => L.createBooking(empty(), { accepted: true, email: "a@x.de", people, address: { street: "Weg 1", zip: "123", city: "X" } }), /Postleitzahl/);
 });
 
 test("Einzelnen Zug weitergeben und wieder dazunehmen kostet den vollen Zugpreis", () => {
   let { state, booking } = book(empty(), ["triftern", "massing"]);
   ({ state, booking } = pay(state, booking.token));
   const personId = booking.persons[0].id;
-  ({ state, booking } = L.passOn(state, booking.token, personId, "massing", { firstName: "Max", lastName: "N", adult: true }));
+  ({ state, booking } = L.passOn(state, booking.token, personId, "massing", { firstName: "Max", lastName: "N" }));
   assert.equal(L.bookingDue(booking), 0);
   assert.equal(booking.persons[1].trains.massing.state, "paid");
   ({ state, booking } = L.addTrains(state, booking.token, [{ personId, trainId: "massing" }]));
@@ -202,7 +202,7 @@ test("All-Inclusive nur ganz weitergeben, Band wird verschickt", () => {
   assert.equal(L.bandsToSend(state).length, 0); // erst zahlen, dann Band
   ({ state, booking } = pay(state, token));
   const personId = booking.persons[0].id;
-  const max = { firstName: "Max", lastName: "N", adult: true };
+  const max = { firstName: "Max", lastName: "N" };
   assert.equal(L.bandFor("massing", booking.persons[0]).band, "Weiß");
   assert.throws(() => L.passOn(state, token, personId, "massing", max), /nur ganz/);
   assert.equal(L.bandsToSend(state).length, 1);
@@ -267,11 +267,10 @@ test("Testdaten: kein Zug überbucht, Massing und Arnstorf fast voll", () => {
   assert.equal(L.seatsLeft(seed, "massing"), 3);
 });
 
-test("Nur ab 18: ohne Bestätigung keine Anmeldung und kein Weitergeben", () => {
-  assert.throws(() => L.createBooking(empty(), { email: "a@x.de", people: [{ firstName: "A", lastName: "M", trains: ["triftern"] }] }), /ab 18/);
-  let { state, booking } = book(empty(), ["triftern"]);
-  ({ state, booking } = pay(state, booking.token));
-  assert.throws(() => L.passOn(state, booking.token, booking.persons[0].id, "triftern", { firstName: "Max", lastName: "N" }), /ab 18/);
+test("Gäste müssen die Bedingungen bestätigen, Helfer nicht", () => {
+  const input = { email: "a@x.de", people: [{ firstName: "A", lastName: "M", trains: ["triftern"] }] };
+  assert.throws(() => L.createBooking(empty(), input), /Bedingungen/);
+  assert.doesNotThrow(() => L.createBooking(empty(), input, "Helfer 1"));
 });
 
 const add = (state, token, ...trains) => L.addTrains(state, token, trains.map((trainId) => ({ personId: state.bookings[0].persons[0].id, trainId }))).state;
