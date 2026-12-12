@@ -1,6 +1,7 @@
 import { prisma, withRemainingSeats } from "../_lib/db.js";
 import { buildEventOgHtml } from "../_lib/ogPage.js";
 import { handleFasching } from "../_lib/fasching.js";
+import { processSeatReleasesSafely } from "../_lib/waitlist.js";
 
 export default async function handler(req, res) {
   const { slug } = req.query;
@@ -64,6 +65,7 @@ export default async function handler(req, res) {
     return res.status(200).send(buildEventOgHtml(ogEvent, slug));
   }
 
+  const waitlistRun = processSeatReleasesSafely();
   const event = await prisma.event.findUnique({
     where: { slug },
     include: {
@@ -72,6 +74,8 @@ export default async function handler(req, res) {
       fasching: { select: { eventId: true } },
     },
   });
+
+  await waitlistRun;
 
   if (!event || !event.isOpen) {
     return res.status(404).json({ error: "Veranstaltung nicht gefunden." });

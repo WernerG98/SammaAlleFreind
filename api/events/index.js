@@ -1,6 +1,6 @@
 import { prisma, withRemainingSeats, cleanupExpiredEvents } from "../_lib/db.js";
 import { buildSitemapXml } from "../_lib/sitemap.js";
-import { processSeatReleases, cleanupInterestLists } from "../_lib/waitlist.js";
+import { processSeatReleases, processSeatReleasesSafely, cleanupInterestLists } from "../_lib/waitlist.js";
 
 export default async function handler(req, res) {
   if (req.method !== "GET") {
@@ -15,7 +15,7 @@ export default async function handler(req, res) {
     return res.status(200).send(await buildSitemapXml());
   }
 
-  // Nachrücken von der Warteliste, angestoßen alle ~10 Minuten von GitHub Actions.
+  // Nachrücken von der Warteliste, angestoßen von GitHub Actions (zusätzlich zu den Seitenbesuchen).
   if (req.query.waitlist === "1") {
     res.setHeader("Cache-Control", "no-store");
     const secret = process.env.CRON_SECRET;
@@ -43,6 +43,7 @@ export default async function handler(req, res) {
     }
   }
 
+  const waitlistRun = isCleanupRun ? null : processSeatReleasesSafely();
   const events = await prisma.event.findMany({
     where: { isOpen: true },
     orderBy: { eventDate: "asc" },
@@ -52,6 +53,8 @@ export default async function handler(req, res) {
       fasching: { select: { eventId: true } },
     },
   });
+
+  await waitlistRun;
 
   res.setHeader(
     "Cache-Control",

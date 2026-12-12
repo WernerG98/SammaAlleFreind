@@ -1,7 +1,8 @@
 name: Warteliste nachruecken
 
 # Stoesst alle 10 Minuten das automatische Nachruecken an (Vercel Hobby erlaubt nur einen
-# taeglichen Cron). GitHub fuehrt geplante Laeufe manchmal ein paar Minuten spaeter aus.
+# taeglichen Cron). GitHub startet geplante Laeufe oft erst Stunden spaeter, deshalb rueckt die
+# Seite zusaetzlich bei jedem Besuch nach (processSeatReleasesSafely).
 on:
   schedule:
     - cron: "*/10 * * * *"

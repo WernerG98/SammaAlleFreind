@@ -78,7 +78,29 @@ async function sendOffer(interest, event, offeredAt, token, send) {
   });
 }
 
-// Wird alle ~10 Minuten angestoßen (und direkt nach "Nein danke"/"Streichen").
+// Trägt Angebot und Person zusammen ein. "taken": ein paralleler Lauf hat diesen Platz schon
+// vergeben. "next": die Person wurde gerade für einen anderen Platz angeschrieben.
+async function claimOffer(db, release, candidate, offer) {
+  const personTaken = new Error("personTaken");
+  try {
+    return await db.$transaction(async (tx) => {
+      const seat = await tx.seatRelease.updateMany({
+        where: { id: release.id, closedAt: null, offeredInterestId: release.offeredInterestId },
+        data: { offeredInterestId: candidate.id },
+      });
+      if (seat.count !== 1) return "taken";
+      const person = await tx.eventInterest.updateMany({ where: { id: candidate.id, offerStatus: null }, data: offer });
+      if (person.count !== 1) throw personTaken;
+      return "claimed";
+    });
+  } catch (err) {
+    if (err === personTaken) return "next";
+    throw err;
+  }
+}
+
+// Wird bei Seitenbesuchen, vom GitHub-Zeitplan und direkt nach "Nein danke"/"Streichen" angestoßen.
+// Läufe dürfen sich überschneiden: claimOffer vergibt jeden Platz nur einmal.
 export async function processSeatReleases({ eventId, db = prisma, send = sendEmail, now = Date.now() } = {}) {
   const summary = { offered: 0, closed: 0, waiting: 0 };
   const releases = await db.seatRelease.findMany({
@@ -143,8 +165,7 @@ export async function processSeatReleases({ eventId, db = prisma, send = sendEma
         }
       }
 
-      let offered = false;
-      for (let attempt = 0; attempt < 5 && !offered; attempt += 1) {
+      for (let attempt = 0; attempt < 5; attempt += 1) {
         const candidate = await db.eventInterest.findFirst({
           where: {
             eventId: releaseEventId,
@@ -154,18 +175,22 @@ export async function processSeatReleases({ eventId, db = prisma, send = sendEma
           },
           orderBy: { createdAt: "asc" },
         });
-        if (!candidate) break;
+        if (!candidate) {
+          // Nur schließen, wenn kein paralleler Lauf den Platz gerade der letzten Person angeboten hat.
+          const closed = await db.seatRelease.updateMany({
+            where: { id: release.id, closedAt: null, offeredInterestId: release.offeredInterestId },
+            data: { closedAt: new Date(now), closedReason: "Warteliste ausgeschöpft" },
+          });
+          summary.closed += closed.count;
+          break;
+        }
 
         const offeredAt = new Date(now);
         const token = crypto.randomBytes(24).toString("hex");
-        // Nur übernehmen, wenn kein paralleler Lauf die Person schon angeschrieben hat.
-        const claimed = await db.eventInterest.updateMany({
-          where: { id: candidate.id, offerStatus: null },
-          data: { offerStatus: "pending", offeredAt, offerToken: token },
-        });
-        if (claimed.count !== 1) continue;
+        const claim = await claimOffer(db, release, candidate, { offerStatus: "pending", offeredAt, offerToken: token });
+        if (claim === "next") continue;
+        if (claim === "taken") break;
 
-        await db.seatRelease.update({ where: { id: release.id }, data: { offeredInterestId: candidate.id } });
         try {
           await sendOffer(candidate, event, offeredAt, token, send);
         } catch (err) {
@@ -173,14 +198,22 @@ export async function processSeatReleases({ eventId, db = prisma, send = sendEma
         }
         await notifyFirstOfferOnce(candidate, event, db, send);
         summary.offered += 1;
-        offered = true;
+        break;
       }
-
-      if (!offered) await close(release, "Warteliste ausgeschöpft");
     }
   }
 
   return summary;
+}
+
+// Läuft bei Seitenbesuchen mit, weil der GitHub-Zeitplan nur wenige Male am Tag startet.
+// Darf das Laden der Seite nie scheitern lassen.
+export async function processSeatReleasesSafely() {
+  try {
+    await processSeatReleases();
+  } catch (err) {
+    console.error("Nachrücken beim Seitenbesuch fehlgeschlagen:", err.message);
+  }
 }
 
 export const INTEREST_LIST_KEEP_MS = 24 * 60 * 60 * 1000;
