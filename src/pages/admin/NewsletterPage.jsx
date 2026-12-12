@@ -3,6 +3,7 @@ import { api } from "../../lib/api.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import RichTextEditor, { isEmptyHtml } from "../../components/RichTextEditor.jsx";
 import { useToast } from "../../components/Toast.jsx";
+import { compactDangerButtonClass } from "../../components/buttonStyles.js";
 
 export default function NewsletterPage() {
   const toast = useToast();
@@ -186,7 +187,7 @@ export default function NewsletterPage() {
                     type="button"
                     disabled={pendingId === sub.id}
                     onClick={() => setToRemove({ id: sub.id, label: sub.email })}
-                    className="text-red-400 hover:underline text-xs"
+                    className={compactDangerButtonClass}
                   >
                     Entfernen
                   </button>

@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../lib/api.js";
 import Skeleton from "../components/Skeleton.jsx";
+import { buttonClass } from "../components/buttonStyles.js";
 
 const ACTIONS = {
   nein: { response: "decline", question: "Möchtest du den freien Platz ablehnen?", confirm: "Ja" },
@@ -76,7 +77,7 @@ export default function WaitlistResponsePage() {
             ? "Du stehst nicht mehr auf der Warteliste und bekommst dazu keine Mails mehr."
             : "Du stehst nicht (mehr) auf dieser Warteliste."}
         </p>
-        <Link to="/" className="inline-block text-teal-400 hover:text-teal-300">
+        <Link to="/" className={buttonClass}>
           ← Zur Startseite
         </Link>
       </div>
@@ -91,7 +92,7 @@ export default function WaitlistResponsePage() {
           Wir geben den freien Platz an die nächste Person weiter. Du bleibst auf der Warteliste für{" "}
           <strong>{info.eventTitle}</strong>.
         </p>
-        <Link to="/" className="inline-block text-teal-400 hover:text-teal-300">
+        <Link to="/" className={buttonClass}>
           ← Zur Startseite
         </Link>
       </div>

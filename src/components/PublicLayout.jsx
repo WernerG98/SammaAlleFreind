@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, Outlet, useLocation } from "react-router-dom";
 import Footer from "./Footer.jsx";
+import { buttonClass } from "./buttonStyles.js";
 
 const COMPACT_BAR_HEIGHT = 56;
 
@@ -94,7 +95,7 @@ export default function PublicLayout() {
           className={`${widthClass} mx-auto bg-gray-900 rounded-xl shadow-lg ring-1 ring-white/10 p-3 sm:p-4 md:p-6 animate-fade-in-up`}
         >
           {!isHome && (
-            <Link to="/" className="inline-block text-sm text-teal-400 hover:text-teal-300 mb-4">
+            <Link to="/" className={`${buttonClass} mb-4`}>
               ← Zurück zur Startseite
             </Link>
           )}

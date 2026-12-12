@@ -8,6 +8,7 @@ import { EventCardSkeleton } from "../components/Skeleton.jsx";
 import { formatDeadlineHint } from "../lib/deadline.js";
 import AttendeesStrip from "../components/AttendeesStrip.jsx";
 import { timeSuffix, hasStartTime, eventStartCutoff } from "../lib/eventTime.js";
+import { buttonClass } from "../components/buttonStyles.js";
 
 const COUNTDOWN_THRESHOLD_DAYS = 14;
 const EVENTS_CACHE_KEY = "events-cache-v1";
@@ -379,7 +380,7 @@ export default function HomePage() {
             <button
               type="button"
               onClick={resetFilters}
-              className="mt-3 text-sm text-teal-400 hover:text-teal-300 underline active:scale-95 transition-all"
+              className={`${buttonClass} mt-3`}
             >
               Filter zurücksetzen
             </button>

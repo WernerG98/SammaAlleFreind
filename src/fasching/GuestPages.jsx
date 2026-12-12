@@ -8,6 +8,7 @@ import {
 } from "./logic.js";
 import { useFasching } from "./store.jsx";
 import { AddressFields, Band, Card, CopyRow, emptyAddress, ErrorText, euro, formatDate, LinkRow, NameFields, inputClass, primaryClass, smallClass } from "./ui.jsx";
+import { compactDangerButtonClass } from "../components/buttonStyles.js";
 
 const ALL_IDS = TRAINS.map((t) => t.id);
 const emptyPerson = () => ({ firstName: "", lastName: "", allIn: false, trains: [] });
@@ -137,7 +138,7 @@ export function SignupPage({ children }) {
             )}
             <div>
               {people.length > 1 && (
-                <button type="button" className="mt-3 text-sm text-gray-400 hover:text-red-300" onClick={() => setPeople((prev) => prev.filter((_, i) => i !== index))}>
+                <button type="button" className={`${compactDangerButtonClass} mt-3`} onClick={() => setPeople((prev) => prev.filter((_, i) => i !== index))}>
                   Person entfernen
                 </button>
               )}

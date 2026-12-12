@@ -5,6 +5,7 @@ import { api } from "../lib/api.js";
 import Skeleton from "../components/Skeleton.jsx";
 import Confetti from "../components/Confetti.jsx";
 import CopyButton from "../components/CopyButton.jsx";
+import { buttonClass } from "../components/buttonStyles.js";
 
 export default function PaymentPage() {
   const { id } = useParams();
@@ -196,7 +197,7 @@ export default function PaymentPage() {
           </p>
           <Link
             to={`/veranstaltung/${event.slug}`}
-            className="mt-2 inline-block font-medium text-teal-400 hover:text-teal-300"
+            className={`${buttonClass} mt-3`}
           >
             Zur Veranstaltung →
           </Link>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../../lib/api.js";
+import { buttonClass } from "../../components/buttonStyles.js";
 
 export default function LoginPage() {
   const navigate = useNavigate();
@@ -25,7 +26,7 @@ export default function LoginPage() {
   return (
     <div className="min-h-screen flex items-center justify-center bg-gray-950">
       <form onSubmit={handleSubmit} className="bg-gray-900 border border-gray-800 rounded-lg p-8 w-full max-w-sm space-y-4">
-        <Link to="/" className="inline-block text-sm text-teal-400 hover:text-teal-300">
+        <Link to="/" className={buttonClass}>
           ← Zurück zur Startseite
         </Link>
         <h1 className="text-xl font-bold text-gray-100">Admin-Login</h1>

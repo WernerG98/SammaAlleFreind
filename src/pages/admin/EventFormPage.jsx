@@ -5,6 +5,7 @@ import { compressImage } from "../../lib/imageCompress.js";
 import RichTextEditor from "../../components/RichTextEditor.jsx";
 import Skeleton from "../../components/Skeleton.jsx";
 import { useToast } from "../../components/Toast.jsx";
+import { compactDangerButtonClass, compactButtonClass } from "../../components/buttonStyles.js";
 
 const emptyBus = () => ({ name: "", capacity: "", enabled: true });
 
@@ -307,7 +308,7 @@ export default function EventFormPage() {
             {imageUploading && <p className="text-xs text-gray-400 mt-1">Bild wird hochgeladen…</p>}
             {imageError && <p className="text-xs text-red-400 mt-1">{imageError}</p>}
             {form.imageUrl && !imageUploading && (
-              <button type="button" onClick={handleImageRemove} className="text-xs text-red-400 hover:underline mt-1">
+              <button type="button" onClick={handleImageRemove} className={`${compactDangerButtonClass} mt-2`}>
                 Bild entfernen
               </button>
             )}
@@ -633,7 +634,7 @@ export default function EventFormPage() {
                       <button
                         type="button"
                         onClick={() => setBuses([...buses, emptyBus()])}
-                        className="text-sm text-teal-400 hover:underline"
+                        className={compactButtonClass}
                       >
                         + Slot hinzufügen
                       </button>
@@ -671,7 +672,7 @@ export default function EventFormPage() {
                             <button
                               type="button"
                               onClick={() => setBuses(buses.filter((_, idx) => idx !== i))}
-                              className="text-red-400 px-2"
+                              className={compactDangerButtonClass}
                             >
                               ✕
                             </button>

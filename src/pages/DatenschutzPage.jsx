@@ -1,3 +1,5 @@
+import { textLinkClass } from "../components/buttonStyles.js";
+
 export default function DatenschutzPage() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-12 text-sm text-gray-300 space-y-6">
@@ -11,7 +13,7 @@ export default function DatenschutzPage() {
           Werner Glück, Rebenstr. 16, 94424 Arnstorf
           <br />
           E-Mail:{" "}
-          <a href="mailto:werner.glueck@gmx.net" className="text-teal-400 underline">
+          <a href="mailto:werner.glueck@gmx.net" className={textLinkClass}>
             werner.glueck@gmx.net
           </a>
         </p>

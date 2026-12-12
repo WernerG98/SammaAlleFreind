@@ -4,6 +4,7 @@ import { api } from "../../lib/api.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import RichTextEditor, { isEmptyHtml } from "../../components/RichTextEditor.jsx";
 import { useToast } from "../../components/Toast.jsx";
+import { compactButtonClass, buttonClass, compactDangerButtonClass } from "../../components/buttonStyles.js";
 
 function formatDateTime(value) {
   return new Date(value).toLocaleString("de-DE", {
@@ -57,7 +58,7 @@ function AssignBusControl({ busStats, assigning, onAssign }) {
         type="button"
         disabled={!selected || assigning}
         onClick={() => onAssign(selected)}
-        className="text-teal-400 hover:underline text-xs px-1 py-2 disabled:opacity-40 disabled:hover:no-underline whitespace-nowrap"
+        className={compactButtonClass}
       >
         {assigning ? "…" : "Zuweisen"}
       </button>
@@ -563,7 +564,7 @@ export default function RegistrationsPage() {
 
   return (
     <div>
-      <Link to="/admin" className="text-sm text-teal-400 hover:underline">
+      <Link to="/admin" className={buttonClass}>
         ← Zurück zur Übersicht
       </Link>
       <h1 className="text-2xl font-bold mt-2 mb-6 text-gray-100">
@@ -658,7 +659,7 @@ export default function RegistrationsPage() {
                     type="button"
                     disabled={pendingId === int.id}
                     onClick={() => setToRemove({ id: int.id, label: `${int.firstName} ${int.lastName}` })}
-                    className="text-red-400 hover:underline text-xs px-2 py-2"
+                    className={compactDangerButtonClass}
                   >
                     Entfernen
                   </button>
@@ -715,7 +716,7 @@ export default function RegistrationsPage() {
                         type="button"
                         disabled={pendingId === int.id}
                         onClick={() => setToRemove({ id: int.id, label: `${int.firstName} ${int.lastName}` })}
-                        className="text-red-400 hover:underline text-xs"
+                        className={compactDangerButtonClass}
                       >
                         Entfernen
                       </button>
@@ -841,7 +842,7 @@ export default function RegistrationsPage() {
                     type="button"
                     disabled={pendingId === reg.id}
                     onClick={() => setToRemove({ id: reg.id, label: `${reg.firstName} ${reg.lastName}` })}
-                    className="ml-auto text-red-400 hover:underline text-xs px-2 py-2"
+                    className={`${compactDangerButtonClass} ml-auto`}
                   >
                     Entfernen
                   </button>
@@ -913,7 +914,7 @@ export default function RegistrationsPage() {
                         type="button"
                         disabled={pendingId === reg.id}
                         onClick={() => setToRemove({ id: reg.id, label: `${reg.firstName} ${reg.lastName}` })}
-                        className="text-red-400 hover:underline text-xs"
+                        className={compactDangerButtonClass}
                       >
                         Entfernen
                       </button>

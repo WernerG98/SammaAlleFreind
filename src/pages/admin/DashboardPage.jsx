@@ -3,6 +3,7 @@ import { Link } from "react-router-dom";
 import { api } from "../../lib/api.js";
 import ConfirmDialog from "../../components/ConfirmDialog.jsx";
 import { timeSuffix } from "../../lib/eventTime.js";
+import { compactButtonClass, compactDangerButtonClass } from "../../components/buttonStyles.js";
 
 const EVENT_RETENTION_DAYS = 7;
 
@@ -196,21 +197,21 @@ export default function DashboardPage() {
                 </p>
               )}
             </div>
-            <div className="flex gap-3 text-sm shrink-0">
+            <div className="flex flex-wrap gap-2 shrink-0">
               <Link
                 to={event.fasching ? `/admin/fasching/${event.slug}` : `/admin/veranstaltungen/${event.id}/anmeldungen`}
-                className="text-teal-400 hover:underline py-2"
+                className={compactButtonClass}
               >
                 Anmeldungen
               </Link>
-              <Link to={`/admin/veranstaltungen/${event.id}`} className="text-sky-400 hover:underline py-2">
+              <Link to={`/admin/veranstaltungen/${event.id}`} className={compactButtonClass}>
                 Bearbeiten
               </Link>
               <button
                 type="button"
                 disabled={pendingId === event.id}
                 onClick={() => setToDelete({ id: event.id, label: event.title })}
-                className="text-red-400 hover:underline py-2"
+                className={compactDangerButtonClass}
               >
                 Löschen
               </button>

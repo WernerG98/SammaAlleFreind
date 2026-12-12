@@ -1,3 +1,5 @@
+import { textLinkClass } from "../components/buttonStyles.js";
+
 export default function ImpressumPage() {
   return (
     <div className="max-w-2xl mx-auto px-4 py-12 text-sm text-gray-300 space-y-6">
@@ -18,7 +20,7 @@ export default function ImpressumPage() {
         <h2 className="font-semibold text-gray-100 mb-1">Kontakt</h2>
         <p>
           E-Mail:{" "}
-          <a href="mailto:werner.glueck@gmx.net" className="text-teal-400 underline">
+          <a href="mailto:werner.glueck@gmx.net" className={textLinkClass}>
             werner.glueck@gmx.net
           </a>
         </p>
@@ -43,7 +45,7 @@ export default function ImpressumPage() {
             href="https://ec.europa.eu/consumers/odr/"
             target="_blank"
             rel="noreferrer"
-            className="text-teal-400 underline"
+            className={textLinkClass}
           >
             https://ec.europa.eu/consumers/odr/
           </a>

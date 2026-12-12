@@ -13,6 +13,7 @@ import { useToast } from "../components/Toast.jsx";
 import { timeSuffix } from "../lib/eventTime.js";
 import { FaschingProvider } from "../fasching/store.jsx";
 import { SignupPage } from "../fasching/GuestPages.jsx";
+import { buttonClass, textLinkClass, compactButtonClass, compactDangerButtonClass } from "../components/buttonStyles.js";
 
 function EventFlyer({ event }) {
   if (!event.imageUrl) return null;
@@ -37,7 +38,7 @@ function AddToCalendarButton({ event }) {
     <button
       type="button"
       onClick={() => downloadEventIcs(event)}
-      className="mt-2 inline-flex items-center gap-1.5 bg-teal-950/40 border border-teal-800 hover:border-teal-600 hover:bg-teal-950/60 text-teal-300 rounded-lg px-3 py-1.5 text-sm font-medium active:scale-95 transition-all"
+      className={`${buttonClass} mt-2`}
     >
       <span aria-hidden="true">📅</span>
       Zum Kalender hinzufügen
@@ -73,7 +74,7 @@ function ShareButton({ event }) {
     <button
       type="button"
       onClick={handleShare}
-      className="mt-2 inline-flex items-center gap-1.5 bg-teal-950/40 border border-teal-800 hover:border-teal-600 hover:bg-teal-950/60 text-teal-300 rounded-lg px-3 py-1.5 text-sm font-medium active:scale-95 transition-all"
+      className={`${buttonClass} mt-2`}
     >
       <span aria-hidden="true">🔗</span>
       Teilen
@@ -324,7 +325,7 @@ export default function EventPage() {
               <>
                 {" "}
                 · Kontakt:{" "}
-                <a href={`mailto:${event.externalContactEmail}`} className="underline">
+                <a href={`mailto:${event.externalContactEmail}`} className={textLinkClass}>
                   {event.externalContactEmail}
                 </a>
               </>
@@ -446,7 +447,7 @@ export default function EventPage() {
               <>
                 {" "}
                 · Kontakt:{" "}
-                <a href={`mailto:${event.externalContactEmail}`} className="underline">
+                <a href={`mailto:${event.externalContactEmail}`} className={textLinkClass}>
                   {event.externalContactEmail}
                 </a>
               </>
@@ -500,7 +501,7 @@ export default function EventPage() {
             <>
               {" "}
               · Kontakt:{" "}
-              <a href={`mailto:${event.externalContactEmail}`} className="underline">
+              <a href={`mailto:${event.externalContactEmail}`} className={textLinkClass}>
                 {event.externalContactEmail}
               </a>
             </>
@@ -702,7 +703,7 @@ export default function EventPage() {
                 <button
                   type="button"
                   onClick={() => setAdditionalPeople([...additionalPeople, { firstName: "", lastName: "" }])}
-                  className="text-sm text-teal-400 hover:underline"
+                  className={compactButtonClass}
                 >
                   + Person hinzufügen
                 </button>
@@ -729,7 +730,7 @@ export default function EventPage() {
                         type="button"
                         onClick={() => removeAdditionalPerson(i)}
                         aria-label="Person entfernen"
-                        className="text-red-400 px-2"
+                        className={compactDangerButtonClass}
                       >
                         ✕
                       </button>
