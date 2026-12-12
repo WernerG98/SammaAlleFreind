@@ -1,5 +1,5 @@
 import { lazy, Suspense } from "react";
-import { Route, Routes } from "react-router-dom";
+import { Navigate, Route, Routes } from "react-router-dom";
 import { Analytics } from "@vercel/analytics/react";
 import { ToastProvider } from "./components/Toast.jsx";
 import HomePage from "./pages/HomePage.jsx";
@@ -44,6 +44,7 @@ export default function App() {
             <Route path="/anmeldung/stornieren" element={<CancelConfirmPage />} />
             <Route path="/impressum" element={<ImpressumPage />} />
             <Route path="/datenschutz" element={<DatenschutzPage />} />
+            <Route path="*" element={<Navigate to="/" replace />} />
           </Route>
 
           <Route path="/admin/login" element={<LoginPage />} />

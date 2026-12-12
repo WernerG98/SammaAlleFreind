@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { InstallAppCard } from "../components/InstallApp.jsx";
 import { useParams, Link } from "react-router-dom";
 import { api } from "../lib/api.js";
+import { formatIban } from "../lib/iban.js";
 import Skeleton from "../components/Skeleton.jsx";
 import Confetti from "../components/Confetti.jsx";
 import CopyButton from "../components/CopyButton.jsx";
@@ -160,7 +161,7 @@ export default function PaymentPage() {
                     )}
                     <div className="flex gap-2 items-center">
                       <dt className="text-gray-400 w-24 shrink-0">IBAN:</dt>
-                      <dd className="font-mono">{event.iban}</dd>
+                      <dd className="font-mono min-w-0">{formatIban(event.iban)}</dd>
                       <CopyButton text={event.iban} />
                     </div>
                     {event.bic && (

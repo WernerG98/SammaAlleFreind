@@ -1,6 +1,6 @@
 import { Resend } from "resend";
 import { timeSuffix } from "../../src/lib/eventTime.js";
-import { TRAINS } from "../../src/fasching/logic.js";
+import { canTransfer, openPayments, TRAINS } from "../../src/fasching/logic.js";
 
 const apiKey = process.env.RESEND_API_KEY;
 const resend = apiKey ? new Resend(apiKey) : null;
@@ -17,7 +17,12 @@ export async function sendEmail({ to, subject, html, replyTo }) {
     return { devFallback: true };
   }
 
-  return resend.emails.send({ from: fromEmail, to, subject, html, replyTo: replyTo || replyToEmail });
+  // Resend nimmt nur wenige Mails pro Sekunde an, bei Rundmails kurz warten statt welche zu verlieren.
+  for (let attempt = 1; ; attempt += 1) {
+    const result = await resend.emails.send({ from: fromEmail, to, subject, html, replyTo: replyTo || replyToEmail });
+    if (result.error?.name !== "rate_limit_exceeded" || attempt === 4) return result;
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+  }
 }
 
 export function getOrganizerEmail(event) {
@@ -270,7 +275,7 @@ export function buildWaitlistOfferHtml({ firstName, event, eventUrl, responseUrl
 
 // --- Fasching (src/fasching): Namen und Adressen kommen von Gästen, deshalb alles escapen ---
 
-const escapeHtml = (value) =>
+export const escapeHtml = (value) =>
   String(value ?? "")
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
@@ -298,23 +303,25 @@ export function buildFaschingLinkHtml({ event, booking, url }) {
   `);
 }
 
-export function buildFaschingPaymentHtml({ event, booking, payment, url }) {
-  const rows =
-    payment.method === "PayPal"
-      ? [["PayPal", event.paypalLink], ["Betrag", `${payment.amount} €`], ["Mitteilung", payment.code]]
-      : [
-          ["Empfänger", event.accountHolder],
-          ["IBAN", event.iban],
-          ["BIC", event.bic],
-          ["Betrag", `${payment.amount} €`],
-          ["Verwendungszweck", payment.code],
-        ];
-  return wrapRichTextHtml(`
-    <p>Servus ${escapeHtml(booking.persons[0].firstName)},</p>
-    <p>
-      deine Plätze für <strong>${escapeHtml(event.title)}</strong> sind reserviert. Fest dabei bist du, sobald wir
-      die Zahlung gesehen haben.
-    </p>
+function faschingPersonLine(person) {
+  const name = `<strong>${escapeHtml(`${person.firstName} ${person.lastName}`)}</strong>`;
+  const note = (state) => (state === "paid" ? "bezahlt" : "noch nicht bezahlt");
+  if (person.allIn) return `<li>${name}: All-Inclusive, alle fünf Züge, ${note(person.allIn.state)}</li>`;
+  const trains = TRAINS.filter((t) => person.trains[t.id]).map((t) => `<li>${trainLabel(t)}, ${note(person.trains[t.id].state)}</li>`);
+  return `<li>${name}${trains.length ? `<ul>${trains.join("")}</ul>` : ": alle Plätze weitergegeben"}</li>`;
+}
+
+function faschingPaymentBlock(event, booking, payment, today) {
+  const rows = [
+    ["Betrag", `${payment.amount} €`],
+    ["Verwendungszweck", payment.code],
+    ...(event.paypalLink ? [["PayPal", event.paypalLink]] : []),
+    ...(event.iban && canTransfer(booking, today, payment.no)
+      ? [["Empfänger", event.accountHolder], ["IBAN", event.iban], ["BIC", event.bic]]
+      : []),
+  ];
+  return `
+    <p><strong>Noch zu zahlen</strong></p>
     <table style="border-collapse: collapse;">
       ${rows
         .filter(([, value]) => value)
@@ -324,27 +331,23 @@ export function buildFaschingPaymentHtml({ event, booking, payment, url }) {
         )
         .join("")}
     </table>
-    <p>Bitte genau ${payment.code} dazuschreiben, daran erkennen wir deine Zahlung. Schon erledigt? Dann passt alles.</p>
-    ${faschingPersonalLink(url)}
-  `);
+    <p>Bitte genau ${payment.code} als Verwendungszweck oder PayPal-Mitteilung angeben, damit wir deine Zahlung zuordnen können.</p>`;
 }
 
-export function buildFaschingPaidHtml({ event, booking, amount, url }) {
-  const list = booking.persons
-    .map((person) => {
-      const name = escapeHtml(`${person.firstName} ${person.lastName}`);
-      if (person.allIn?.state === "paid") return `<li>${name}: All-Inclusive, alle fünf Züge</li>`;
-      const paid = TRAINS.filter((t) => person.trains[t.id]?.state === "paid").map(trainLabel);
-      return paid.length ? `<li>${name}: ${paid.join(", ")}</li>` : "";
-    })
-    .join("");
-  const waiting = booking.persons.some((p) => p.allIn?.state === "paid" && !p.allIn.sent);
-  const single = booking.persons.some((p) => !p.allIn);
+/** Alle Mails zu einer Fasching-Anmeldung: oben was passiert ist, darunter immer der ganze aktuelle Stand. */
+export function buildFaschingHtml({ event, booking, title, text, url, today }) {
+  const allIn = booking.persons.filter((p) => p.allIn);
+  const { street, zip, city } = booking.address || {};
+  const unsent = allIn.some((p) => !p.allIn.sent);
+  const single = booking.persons.some((p) => !p.allIn && Object.values(p.trains).some((t) => t.state === "paid"));
   return wrapRichTextHtml(`
-    <p>Servus ${escapeHtml(booking.persons[0].firstName)},</p>
-    <p>${amount > 0 ? `deine ${amount} € für <strong>${escapeHtml(event.title)}</strong> sind angekommen.` : `deine Zahlung für <strong>${escapeHtml(event.title)}</strong> ist angekommen.`} Fest dabei:</p>
-    <ul>${list}</ul>
-    ${waiting ? "<p>Das Band für All-Inclusive kommt per Post. Es gilt für alle fünf Züge, bitte jedes Mal mitnehmen.</p>" : ""}
+    <h2>${title}</h2>
+    <p>Hallo ${escapeHtml(booking.persons[0].firstName)},</p>
+    <p>${text}</p>
+    <p><strong>Deine Anmeldung ${booking.code}</strong></p>
+    <ul>${booking.persons.map(faschingPersonLine).join("")}</ul>
+    ${openPayments(booking).map((payment) => faschingPaymentBlock(event, booking, payment, today)).join("")}
+    ${unsent ? `<p>Das Band für All-Inclusive schicken wir nach der Zahlung per Post an ${escapeHtml(`${street}, ${zip} ${city}`)}. Es gilt für alle fünf Züge, bitte jedes Mal mitnehmen. Stimmt die Adresse nicht? Dann antworte einfach auf diese Mail.</p>` : ""}
     ${single ? "<p>Für einzelne Züge bekommst du das Band am Zugtag. Es reicht dein Name, und nimm bitte den Ausweis mit.</p>" : ""}
     ${faschingPersonalLink(url)}
   `);

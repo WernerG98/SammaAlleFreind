@@ -75,7 +75,7 @@ export default function PublicLayout() {
           <span className="flex flex-col">
             <span
               className={`font-extrabold tracking-tight text-white bg-gradient-to-r from-white to-teal-200 bg-clip-text ${
-                isHome ? "text-3xl sm:text-4xl" : "text-lg sm:text-4xl"
+                isHome ? "text-2xl min-[360px]:text-3xl sm:text-4xl" : "text-lg sm:text-4xl"
               }`}
             >
               SammaAlleFreind

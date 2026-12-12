@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { api } from "../lib/api.js";
+import { formatIban } from "../lib/iban.js";
 import HighlightRow from "../components/HighlightRow.jsx";
 import {
-  ALL_IN_UNTIL, allInBlocked, allInOpen, canAdd, canChange, canTransfer, CHANGE_DAYS_BEFORE, CLOSE_HOUR, fullName, MAX_PEOPLE, newDue, newItems, ON_SITE_EXTRA,
+  ALL_IN_UNTIL, allInBlocked, allInOpen, canAdd, canChange, canTransfer, CHANGE_DAYS_BEFORE, CLOSE_HOUR, fullName, MAX_PEOPLE, ON_SITE_EXTRA,
   onlineOpen, openItems, openPayments, personDue, PRICE_ALL_IN, PRICE_ALL_SINGLE, priceFor, REFUND_DAYS_BEFORE, seatsLeft, trainById, trainPrice, TRAINS,
 } from "./logic.js";
 import { useFasching } from "./store.jsx";
@@ -71,6 +72,7 @@ export function SignupPage({ children }) {
   const [people, setPeople] = useState([emptyPerson()]);
   const [email, setEmail] = useState("");
   const [accepted, setAccepted] = useState(false);
+  const [newsletter, setNewsletter] = useState(false);
   const [address, setAddress] = useState(emptyAddress);
   const [error, setError] = useState("");
 
@@ -81,7 +83,7 @@ export function SignupPage({ children }) {
 
   async function submit(e) {
     e.preventDefault();
-    const { token, error: message } = await run("createBooking", { email, people, accepted, address });
+    const { token, error: message } = await run("createBooking", { email, people, accepted, address, newsletter });
     if (message) setError(message);
     else navigate(`${base}/zahlung/${token}`);
   }
@@ -160,7 +162,11 @@ export function SignupPage({ children }) {
       <Card>
         <label className="block text-sm text-gray-300 mb-1" htmlFor="email">E-Mail</label>
         <input id="email" required type="email" autoComplete="email" className={inputClass} value={email} onChange={(e) => setEmail(e.target.value)} />
-        <p className="mt-2 text-sm text-gray-400">Dahin schicken wir die Bezahldaten und deinen persönlichen Link.</p>
+        <p className="mt-2 text-sm text-gray-400">Dahin schicken wir die Bezahldaten, deinen persönlichen Link und die Bestätigung.</p>
+        <label className="mt-3 flex items-start gap-3 text-sm text-gray-300">
+          <input type="checkbox" className="h-5 w-5 shrink-0 accent-teal-500" checked={newsletter} onChange={(e) => setNewsletter(e.target.checked)} />
+          Ich möchte den Newsletter zu zukünftigen Veranstaltungen erhalten.
+        </label>
       </Card>
 
       <div className="space-y-2 rounded-lg border border-amber-800 bg-amber-950/40 p-4 text-sm text-amber-200">
@@ -187,7 +193,7 @@ export function SignupPage({ children }) {
             Gesamt
             <span className="block text-2xl font-bold text-gray-100 tabular-nums">{euro(total)}</span>
           </p>
-          <button type="submit" disabled={total === 0 || !ready} className={primaryClass}>Weiter zum Bezahlen</button>
+          <button type="submit" disabled={total === 0 || !ready} className={primaryClass}>Anmelden</button>
         </div>
       </div>
     </form>
@@ -198,7 +204,7 @@ function NotFound() {
   const { base } = useFasching();
   return (
     <Card title="Anmeldung nicht gefunden">
-      <p className="text-gray-400">Wahrscheinlich ist die Reservierung verfallen, weil 30 Minuten lang kein Bezahlweg gewählt wurde.</p>
+      <p className="text-gray-400">Sie wurde entfernt, oder der Link stimmt nicht ganz.</p>
       <LinkRow to={base} title="Neu anmelden" className="mt-3" />
     </Card>
   );
@@ -221,55 +227,57 @@ function ItemList({ items }) {
 
 const isWebLink = (value) => /^https?:\/\//i.test(value || "");
 
-/** Angekündigte Zahlung: was der Gast bei PayPal oder in der Banking-App einträgt. */
+/** Offene Zahlung mit allem, was der Gast bei PayPal oder in der Banking-App einträgt. */
 function PaymentCard({ booking, payment }) {
-  const { state, run, pay } = useFasching();
-  const [notice, setNotice] = useState("");
-  const paypal = payment.method === "PayPal";
+  const { state, pay } = useFasching();
+  const transfer = pay.iban && canTransfer(booking, state.today, payment.no);
   return (
-    <Card title={`${paypal ? "Mit PayPal zahlen" : "Überweisen"}: ${payment.code}`}>
+    <Card title="Noch zu zahlen">
       <ItemList items={payment.items} />
-      <div className="mt-3 divide-y divide-gray-800 border-t border-gray-800">
-        {!paypal && pay.holder && <CopyRow label="Empfänger" value={pay.holder} />}
-        {!paypal && <CopyRow label="IBAN" value={pay.iban || "schicken wir dir noch"} copy={pay.iban} />}
-        {!paypal && pay.bic && <CopyRow label="BIC" value={pay.bic} />}
-        {paypal && !isWebLink(pay.paypal) && <CopyRow label="PayPal" value={pay.paypal || "schicken wir dir noch"} copy={pay.paypal} />}
+      <div className="mt-3 divide-y divide-gray-800 border-y border-gray-800">
         <CopyRow label="Betrag" value={<strong className="text-lg">{euro(payment.amount)}</strong>} copy={String(payment.amount)} />
-        <CopyRow label={paypal ? "Mitteilung" : "Verwendungszweck"} value={<strong className="text-lg">{payment.code}</strong>} copy={payment.code} />
+        <CopyRow label="Verwendungszweck oder PayPal-Mitteilung" value={<strong className="text-lg">{payment.code}</strong>} copy={payment.code} />
       </div>
-      {paypal && isWebLink(pay.paypal) && (
-        <a href={pay.paypal} target="_blank" rel="noreferrer" className={`${primaryClass} mt-3 block text-center`}>PayPal öffnen</a>
+      <p className="mt-3 text-sm text-amber-300">Bitte genau {payment.code} dazuschreiben, damit wir deine Zahlung zuordnen können.</p>
+      {pay.paypal && (
+        <div className="mt-4">
+          <h3 className="text-sm font-medium text-gray-300">Per PayPal</h3>
+          {isWebLink(pay.paypal) ? (
+            <a href={pay.paypal} target="_blank" rel="noreferrer" className={`${primaryClass} mt-2 block text-center`}>Jetzt per PayPal bezahlen</a>
+          ) : (
+            <CopyRow label="PayPal" value={pay.paypal} copy={pay.paypal} />
+          )}
+        </div>
       )}
-      <p className="mt-3 text-sm text-gray-400">
-        Bitte genau {payment.code} dazuschreiben, daran erkennen wir diese Zahlung. Schon erledigt? Dann musst du nichts mehr tun, wir haken sie von Hand ab und geben dir per Mail Bescheid.
-      </p>
-      {(paypal ? pay.iban && canTransfer(booking, state.today, payment.no) : pay.paypal) && (
-        <button
-          type="button"
-          className={`${smallClass} w-full mt-4 py-3`}
-          onClick={async () => setNotice((await run("choosePayment", paypal ? "Überweisung" : "PayPal", payment.no)).error || "")}
-        >
-          {paypal ? "Doch lieber überweisen" : "Doch lieber mit PayPal"}
-        </button>
+      {pay.iban && (
+        <div className="mt-4">
+          <h3 className="text-sm font-medium text-gray-300">Per Überweisung</h3>
+          {transfer ? (
+            <div className="mt-1 divide-y divide-gray-800">
+              {pay.holder && <CopyRow label="Empfänger" value={pay.holder} />}
+              <CopyRow label="IBAN" value={formatIban(pay.iban)} copy={pay.iban} />
+              {pay.bic && <CopyRow label="BIC" value={pay.bic} />}
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-gray-400">Dafür ist es zu knapp, das Geld käme nicht mehr rechtzeitig an.</p>
+          )}
+        </div>
       )}
-      <ErrorText>{notice}</ErrorText>
     </Card>
   );
 }
 
 export function PaymentPage() {
-  const { state, run, base, token, pay } = useFasching();
-  const [notice, setNotice] = useState("");
+  const { state, base, token } = useFasching();
   const booking = state.bookings[0];
   if (!booking) return <NotFound />;
 
-  const fresh = newItems(booking);
   const payments = openPayments(booking);
   const manageLink = (
     <Link to={`${base}/meine/${token}`} className={`${smallClass} block text-center mt-4`}>Meine Züge ansehen und ändern</Link>
   );
 
-  if (openItems(booking).length === 0) {
+  if (payments.length === 0) {
     return (
       <Card title={booking.persons.length > 1 ? "Bezahlt, ihr seid dabei" : "Bezahlt, du bist dabei"}>
         <ul className="space-y-2">
@@ -291,24 +299,15 @@ export function PaymentPage() {
     );
   }
 
-  const tooLate = !canTransfer(booking, state.today);
-  const choose = async (method) => setNotice((await run("choosePayment", method)).error || "");
   return (
     <div className="space-y-4">
-      {fresh.length > 0 && (
-        <Card title={payments.length ? "Neu dazu" : "Noch zu zahlen"}>
-          <ItemList items={fresh} />
-          <p className="mt-4 text-3xl font-bold text-gray-100 tabular-nums">{euro(newDue(booking))}</p>
-          {booking.payments.length > 0 && <p className="mt-1 text-sm text-gray-400">Nur das Neue, alles Frühere ist schon abgezogen.</p>}
-          <p className="mt-1 text-sm text-gray-400">Der Platz ist 30 Minuten reserviert. Wie möchtest du zahlen?</p>
-          <div className="mt-4 space-y-2">
-            {pay.paypal && <button type="button" className={primaryClass} onClick={() => choose("PayPal")}>Mit PayPal</button>}
-            {pay.iban && <button type="button" className={primaryClass} disabled={tooLate} onClick={() => choose("Überweisung")}>Mit Überweisung</button>}
-          </div>
-          {pay.iban && tooLate && <p className="mt-2 text-sm text-gray-400">Für eine Überweisung ist es zu knapp.</p>}
-          <ErrorText>{notice}</ErrorText>
-        </Card>
-      )}
+      <div>
+        <h1 className="text-2xl font-bold text-gray-100">{booking.persons.length > 1 ? "Ihr seid angemeldet" : "Du bist angemeldet"}</h1>
+        <p className="mt-2 text-gray-300">
+          Fest dabei {booking.persons.length > 1 ? "seid ihr" : "bist du"}, sobald die Zahlung bei uns angekommen ist. Wir haken sie von Hand ab, das kann etwas dauern. Dann kommt die Bestätigung per Mail.
+        </p>
+        {booking.email && <p className="mt-2 text-sm text-gray-400">Die Bezahldaten und deinen persönlichen Link haben wir auch an {booking.email} geschickt. Schau bitte auch im Spam nach.</p>}
+      </div>
       {[...payments].reverse().map((payment) => <PaymentCard key={payment.no} {...{ booking, payment }} />)}
       {manageLink}
     </div>
@@ -455,7 +454,7 @@ export function ManagePage() {
     return sum + personDue({ ...p, trains });
   }, 0);
   const announced = openPayments(booking).reduce((sum, p) => sum + p.amount, 0);
-  const hasNew = additions.length > 0 || newItems(booking).length > 0;
+  const hasNew = additions.length > 0;
 
   async function report(pending, success, swappedTo) {
     const { error, state: next } = await pending;
@@ -500,7 +499,7 @@ export function ManagePage() {
                 return (
                   <li key={train.id} className="flex items-center gap-3 rounded-lg border border-amber-900 bg-amber-950/20 px-3 py-3">
                     <Band id={train.id} />
-                    <span className="flex-1 text-gray-100">{train.name}<span className="block text-sm text-amber-300">{entry.swapFrom ? `Tausch gegen ${trainById(entry.swapFrom).name}, ` : ""}{entry.pay ? "wartet, bis wir die Zahlung sehen" : "noch nicht bezahlt"}</span></span>
+                    <span className="flex-1 text-gray-100">{train.name}<span className="block text-sm text-amber-300">{entry.swapFrom ? `Tausch gegen ${trainById(entry.swapFrom).name}, ` : ""}noch nicht bezahlt</span></span>
                     {!entry.pack && <button type="button" className={smallClass} onClick={() => report(run("removeOpenTrain", person.id, train.id), `${train.name} entfernt.`)}>Entfernen</button>}
                   </li>
                 );
@@ -528,10 +527,10 @@ export function ManagePage() {
       {(hasNew || announced > 0) && (
         <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-gray-900 border-t border-gray-800 flex items-center gap-4">
           <p className="text-gray-400 text-sm whitespace-nowrap">
-            {hasNew ? "Neu zu zahlen" : "Noch nicht abgehakt"}
+            {hasNew ? "Neu zu zahlen" : "Noch offen"}
             <span className="block text-2xl font-bold text-gray-100 tabular-nums">{euro(hasNew ? previewDue - announced : announced)}</span>
           </p>
-          <button type="button" className={primaryClass} onClick={checkout}>{hasNew ? "Bezahlen" : "Zahlung ansehen"}</button>
+          <button type="button" className={primaryClass} onClick={hasNew ? checkout : () => navigate(`${base}/zahlung/${token}`)}>{hasNew ? "Dazubuchen" : "Jetzt bezahlen"}</button>
         </div>
       )}
     </div>

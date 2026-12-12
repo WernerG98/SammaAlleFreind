@@ -2,6 +2,7 @@ import { prisma, parseCapacity, normalizeIbanOrBic, parseEndDate } from "../../_
 import { requireAdmin } from "../../_lib/auth.js";
 import { sendEmail, wrapRichTextHtml } from "../../_lib/email.js";
 import { summary } from "../../../src/fasching/logic.js";
+import { faschingRecipients } from "../../_lib/fasching.js";
 
 const STATS_TREND_MONTHS = 6;
 
@@ -153,14 +154,16 @@ export default async function handler(req, res) {
 
       const owningEvent = await prisma.event.findUnique({
         where: { id: eventId },
-        select: { isExternal: true, pricePerPerson: true },
+        select: { slug: true, isExternal: true, pricePerPerson: true, fasching: true },
       });
       if (isExternalRole && (!owningEvent || !owningEvent.isExternal)) {
         return res.status(403).json({ error: "Dafür fehlen dir die Berechtigungen." });
       }
 
-      const recipients =
-        target === "interested"
+      const isFasching = Boolean(owningEvent?.fasching);
+      const recipients = isFasching
+        ? []
+        : target === "interested"
           ? await prisma.eventInterest.findMany({
               where: { eventId, ...(busId ? { busId } : {}) },
               select: { email: true },
@@ -198,38 +201,44 @@ export default async function handler(req, res) {
       const baseUrl = process.env.PUBLIC_BASE_URL || "http://localhost:3000";
       const pricePerPerson = owningEvent?.pricePerPerson ? Number(owningEvent.pricePerPerson) : 0;
 
+      const mails = isFasching
+        ? faschingRecipients(owningEvent, { target, trainId: busId })
+        : [...namesByEmail].map(([email, names]) => ({
+            email,
+            names,
+            amount: pricePerPerson
+              ? `${(pricePerPerson * names.length).toLocaleString("de-DE", {
+                  minimumFractionDigits: 2,
+                  maximumFractionDigits: 2,
+                })} €`
+              : "kostenlos",
+            links: [...paymentLinkIdsByEmail.get(email).values()].map((id) => `${baseUrl}/anmeldung/${id}/zahlung`),
+          }));
+
       let sent = 0;
       const failed = [];
-      for (const [recipientEmail, names] of namesByEmail) {
+      for (const { email, names, amount, links } of mails) {
         const namesList = names.join(", ");
-        const amount = pricePerPerson
-          ? `${(pricePerPerson * names.length).toLocaleString("de-DE", {
-              minimumFractionDigits: 2,
-              maximumFractionDigits: 2,
-            })} €`
-          : "kostenlos";
-        const paymentLinks = [...paymentLinkIdsByEmail.get(recipientEmail).values()]
-          .map((registrationId) => {
-            const url = `${baseUrl}/anmeldung/${registrationId}/zahlung`;
-            return `<a href="${url}">${url}</a>`;
-          })
-          .join("<br/>");
-
-        let html = wrapRichTextHtml(bodyHtml).replace(/{betrag}/g, amount).replace(/{zahlungslink}/g, paymentLinks);
+        const paymentLinks = links.map((url) => `<a href="${url}">${url}</a>`).join("<br/>");
+        let html = wrapRichTextHtml(bodyHtml)
+          .replace(/{betrag}/g, () => amount)
+          .replace(/{zahlungslink}/g, () => paymentLinks);
         if (namesList) {
           html = html.includes("{names}")
-            ? html.replace(/{names}/g, namesList)
+            ? html.replace(/{names}/g, () => namesList)
             : `${html}<p><strong>Betrifft:</strong> ${namesList}</p>`;
         }
         try {
-          await sendEmail({ to: recipientEmail, subject: subject.trim(), html });
+          const result = await sendEmail({ to: email, subject: subject.trim(), html });
+          if (result?.error) throw new Error(result.error.message);
           sent += 1;
-        } catch {
-          failed.push(recipientEmail);
+        } catch (err) {
+          console.error("Rundmail nicht verschickt:", err.message);
+          failed.push(email);
         }
       }
 
-      return res.status(200).json({ sent, total: namesByEmail.size, failed });
+      return res.status(200).json({ sent, total: mails.length, failed });
     }
 
     const {

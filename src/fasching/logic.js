@@ -16,7 +16,6 @@ export const ALL_IN_DAYS_BEFORE = 14; // letzter Buchungstag, so viele Tage vor 
 export const ALL_IN_UNTIL = new Date(Date.parse(`${TRAINS[0].date}T00:00:00Z`) - ALL_IN_DAYS_BEFORE * 86400000).toISOString().slice(0, 10);
 export const ON_SITE_EXTRA = 5; // Aufschlag für Nachzügler, die nach dem Anmeldeschluss zu den Helfern kommen
 export const CLOSE_HOUR = 20; // online anmelden bis zum Vorabend um diese Uhrzeit
-export const HOLD_MINUTES = 30;
 export const REFUND_DAYS_BEFORE = 14; // Geld zurück bis so viele Tage vor dem Zug, danach nur noch tauschen oder weitergeben
 export const MAX_PEOPLE = 10; // pro Anmeldung auf einmal
 export const CHANGE_DAYS_BEFORE = 2; // Tauschen, Weitergeben und Überweisen bis so viele Tage vorher
@@ -60,8 +59,8 @@ export const fullName = (p) => `${p.firstName} ${p.lastName}`.trim();
 /** Alles noch nicht Bezahlte: einzelne Züge und das All-Inclusive-Paket (trainId null). */
 export const openItems = (booking) =>
   booking.persons.flatMap((person) => [
-    ...entries(person).filter(([, t]) => t.state === "open").map(([trainId, t]) => ({ person, trainId, hold: t.hold, pay: t.pay })),
-    ...(person.allIn?.state === "open" ? [{ person, trainId: null, hold: person.allIn.hold, pay: person.allIn.pay }] : []),
+    ...entries(person).filter(([, t]) => t.state === "open").map(([trainId, t]) => ({ person, trainId, pay: t.pay })),
+    ...(person.allIn?.state === "open" ? [{ person, trainId: null, pay: person.allIn.pay }] : []),
   ]);
 
 /** Belegte Plätze. Gäste bekommen nur die Zahlen (taken), nicht die Anmeldungen der anderen. */
@@ -75,7 +74,7 @@ export const seatsLeft = (state, trainId) => {
   return seats === null ? Infinity : Math.max(0, seats - seatsTaken(state, trainId));
 };
 
-/** Überweisen (Zahlung no oder alles Neue) geht nur, wenn das Geld vor dem ersten offenen Zug noch ankommen kann. */
+/** Überweisen geht nur, wenn das Geld vor dem ersten offenen Zug noch ankommen kann. */
 export function canTransfer(booking, today, no) {
   return openItems(booking).filter((i) => i.pay === no).every(({ trainId, person }) =>
     !trainId || person.trains[trainId].pack
@@ -120,7 +119,6 @@ function getPerson(booking, personId) {
 function cleanName(value) {
   return String(value || "").trim().replace(/\s+/g, " ").slice(0, 80);
 }
-const newHold = () => Date.now() + HOLD_MINUTES * 60000;
 function cleanAddress(input) {
   const address = { street: cleanName(input?.street), zip: cleanName(input?.zip), city: cleanName(input?.city) };
   if (!address.street || !address.city || !/^\d{5}$/.test(address.zip)) fail("Für das Band brauchen wir Straße, Postleitzahl und Ort.");
@@ -130,11 +128,11 @@ function reserve(state, trainId, byHelper = false) {
   if (!canAdd(trainId, state)) fail(`${trainById(trainId).name} ist schon vorbei.`);
   if (!byHelper && !onlineOpen(trainId, state)) fail(`Online ging ${trainById(trainId).name} nur bis zum Vorabend um ${CLOSE_HOUR} Uhr.`);
   if (seatsLeft(state, trainId) < 1) fail(`${trainById(trainId).name} ist leider ausgebucht.`);
-  return { state: "open", price: trainPrice(trainId, state), hold: newHold(), band: null, covered: 0, pack: false };
+  return { state: "open", price: trainPrice(trainId, state), band: null, covered: 0, pack: false };
 }
 
 /** Neue Anmeldung. people: [{ firstName, lastName, allIn, trains: [id, …] }] */
-export function createBooking(prev, { email, people, accepted, address }, by = "Gast") {
+export function createBooking(prev, { email, people, accepted, address, newsletter }, by = "Gast") {
   const state = copy(prev);
   const mail = String(email || "").trim().toLowerCase();
   if (by === "Gast" && (mail.length > 200 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(mail))) fail("Bitte eine gültige E-Mail-Adresse eintragen.");
@@ -144,7 +142,17 @@ export function createBooking(prev, { email, people, accepted, address }, by = "
   if (!people.length) fail("Es fehlt mindestens eine Person.");
   if (people.length > MAX_PEOPLE) fail(`Bitte höchstens ${MAX_PEOPLE} Personen auf einmal anmelden.`);
   if (by === "Gast" && !accepted) fail("Bitte die Bedingungen bestätigen.");
-  const booking = { token: randomId(), code: `FA-${String(state.nextCode).padStart(3, "0")}`, email: mail, address: people.some((p) => p.allIn) ? cleanAddress(address) : null, persons: [], payments: [], log: [] };
+  const booking = {
+    token: randomId(),
+    code: `FA-${String(state.nextCode).padStart(3, "0")}`,
+    at: Date.now(),
+    email: mail,
+    newsletter: Boolean(newsletter),
+    address: people.some((p) => p.allIn) ? cleanAddress(address) : null,
+    persons: [],
+    payments: [],
+    log: [],
+  };
   state.nextCode += 1;
   state.bookings.push(booking);
   for (const input of people) {
@@ -157,6 +165,7 @@ export function createBooking(prev, { email, people, accepted, address }, by = "
     if (input.allIn) startAllIn(state, person);
     else for (const id of input.trains) person.trains[id] = reserve(state, id, by !== "Gast");
   }
+  startPayment(booking);
   log(booking, "Angemeldet", by);
   return { state, booking };
 }
@@ -173,7 +182,7 @@ function startAllIn(state, person) {
   const blocked = allInBlocked(state, person);
   if (blocked) fail(`All-Inclusive für ${fullName(person)} geht nicht: ${blocked}`);
   for (const { id } of TRAINS) if (!person.trains[id]) person.trains[id] = { ...reserve(state, id), pack: true };
-  person.allIn = { state: "open", hold: newHold(), sent: null };
+  person.allIn = { state: "open", sent: null };
 }
 
 /** Wechsel von einzelnen Zügen zu All-Inclusive, Bezahltes wird angerechnet. */
@@ -184,6 +193,7 @@ export function upgradeToAllIn(prev, token, personId, address) {
   booking.address = cleanAddress(address);
   startAllIn(state, person);
   settleIfCovered(person);
+  startPayment(booking);
   log(booking, `${fullName(person)}: All-Inclusive gewählt`);
   return { state, booking };
 }
@@ -214,6 +224,7 @@ export function addTrains(prev, token, additions) {
     log(booking, `${fullName(person)}: ${trainById(trainId).name} dazugenommen`);
   }
   for (const person of booking.persons) settleIfCovered(person);
+  startPayment(booking);
   return { state, booking };
 }
 
@@ -239,7 +250,6 @@ function settlePerson(person, accept, paid) {
   for (const [, t] of entries(person)) {
     if (t.state === "open" && accept(t)) {
       t.state = "paid";
-      t.hold = null;
       if (t.swapFrom) {
         delete person.trains[t.swapFrom];
         delete t.swapFrom;
@@ -247,17 +257,18 @@ function settlePerson(person, accept, paid) {
     }
   }
   if (person.allIn?.state === "open" && accept(person.allIn)) {
-    person.allIn = { state: "paid", hold: null, sent: null };
+    person.allIn = { state: "paid", sent: null };
   }
   person.paid = paid === undefined ? Math.max(person.paid, totalPrice(person, true)) : person.paid + paid;
 }
 
 // --- Zahlungen: jede hat eine eigene Nummer, damit man sie bei PayPal und auf dem Konto wiederfindet ---
-// booking.payments: { no, method, state }. Offene Plätze merken sich in pay, zu welcher Zahlung sie gehören.
+// booking.payments: { no, state }, nach dem Abhaken auch { amount, at, by, undo }. Offene Plätze merken sich in pay,
+// zu welcher Zahlung sie gehören.
 
 const paymentCode = (booking, no) => (no === 1 ? booking.code : `${booking.code}-${no}`);
 
-/** Angekündigte, noch nicht abgehakte Zahlungen mit Betrag und Plätzen. */
+/** Noch nicht abgehakte Zahlungen mit Betrag und Plätzen. */
 export function openPayments(booking) {
   const trial = copy(booking);
   return booking.payments
@@ -270,52 +281,62 @@ export function openPayments(booking) {
     })
     .filter((p) => p.items.length);
 }
-/** Was neu dazukam und noch zu keiner Zahlung gehört. */
-export const newDue = (booking) => bookingDue(booking) - openPayments(booking).reduce((sum, p) => sum + p.amount, 0);
-export const newItems = (booking) => openItems(booking).filter((i) => !i.pay);
 export const waitingPayments = (state) => state.bookings.flatMap((booking) => openPayments(booking).map((payment) => ({ booking, payment })));
 
-/** Fasst alles Neue zu einer Zahlung zusammen. Die Plätze bleiben ab jetzt reserviert. */
-function startPayment(booking, method) {
+/** Fasst alles Neue zu einer Zahlung mit eigener Nummer zusammen. Angemeldet ist angemeldet, hier verfällt nichts. */
+function startPayment(booking) {
+  const fresh = booking.persons.flatMap((p) => [...Object.values(p.trains), p.allIn]).filter((t) => t?.state === "open" && !t.pay);
+  if (!fresh.length) return;
   const no = booking.payments.length + 1;
-  booking.payments.push({ no, method, state: "open" });
-  for (const person of booking.persons) {
-    for (const t of [...Object.values(person.trains), person.allIn]) {
-      if (t?.state === "open" && !t.pay) Object.assign(t, { pay: no, hold: null });
-    }
-  }
+  booking.payments.push({ no, state: "open" });
+  for (const t of fresh) t.pay = no;
 }
 
-/** Ein Helfer hat das Geld gesehen. no: nur diese Zahlung, sonst alles, was bei der Anmeldung offen ist. */
+/** Der Haken bei „Bezahlt“. no: nur diese Zahlung, sonst alles, was bei der Anmeldung offen ist. */
 export function confirmPayment(prev, token, { by, text, no }) {
   const state = copy(prev);
   const booking = getBooking(state, token);
-  if (!no && newItems(booking).length) startPayment(booking, "vor Ort");
   const numbers = openPayments(booking).map((p) => p.no).filter((n) => !no || n === no);
-  if (no && !numbers.length) fail("Diese Zahlung ist schon abgehakt.");
+  if (!numbers.length) fail("Diese Zahlung ist schon abgehakt.");
   for (const n of numbers) {
     const payment = openPayments(booking).find((p) => p.no === n);
+    const before = copy(booking.persons);
     booking.persons.forEach((person, i) => settlePerson(person, (t) => t.pay === n, payment.shares[i]));
-    booking.payments[n - 1].state = "paid";
-    if (!text) log(booking, `${payment.code}: ${payment.amount} € per ${payment.method} angekommen`, by);
+    for (const p of booking.payments) delete p.undo; // zurücknehmen geht immer nur bei der letzten
+    Object.assign(booking.payments[n - 1], { state: "paid", amount: payment.amount, at: Date.now(), by, undo: { before, after: copy(booking.persons) } });
+    log(booking, `${payment.code}: ${payment.amount} € ${text || "angekommen"}`, by);
   }
-  if (text) log(booking, text, by);
   return { state, booking };
 }
 
-export const PAY_METHODS = ["Überweisung", "PayPal"];
-/** Gast sagt, wie er zahlt: alles Neue, oder mit no eine schon angekündigte Zahlung auf anderem Weg. */
-export function choosePayment(prev, token, method, no) {
+// Die Datenbank sortiert Schlüssel um, deshalb ohne Rücksicht auf die Reihenfolge vergleichen.
+const sorted = (value) =>
+  value && typeof value === "object" && !Array.isArray(value)
+    ? Object.fromEntries(Object.keys(value).sort().map((key) => [key, sorted(value[key])]))
+    : Array.isArray(value) ? value.map(sorted) : value;
+const sameData = (a, b) => JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+const canUndo = (booking, payment) => Boolean(payment.undo) && sameData(payment.undo.after, booking.persons);
+
+/** Haken wieder weg, falls man sich vertan hat. Nur solange danach nichts geändert wurde. */
+export function undoPayment(prev, token, { by, no }) {
   const state = copy(prev);
   const booking = getBooking(state, token);
-  if (!PAY_METHODS.includes(method)) fail("Diesen Bezahlweg gibt es nicht.");
-  if (no ? !openPayments(booking).some((p) => p.no === no) : !newItems(booking).length) fail("Hier ist nichts mehr zu zahlen.");
-  if (method === "Überweisung" && !canTransfer(booking, state.today, no)) fail("Für eine Überweisung ist es zu knapp. Bitte mit PayPal zahlen.");
-  if (no) booking.payments[no - 1].method = method;
-  else startPayment(booking, method);
-  log(booking, `${paymentCode(booking, no || booking.payments.length)}: zahlt per ${method}`);
+  const payment = booking.payments.find((p) => p.no === no);
+  if (payment?.state !== "paid") fail("Diese Zahlung ist nicht abgehakt.");
+  if (!canUndo(booking, payment)) fail("Das geht nicht mehr, weil danach schon etwas geändert wurde.");
+  booking.persons = payment.undo.before;
+  booking.payments[no - 1] = { no, state: "open" };
+  log(booking, `${paymentCode(booking, no)}: doch nicht bezahlt, Haken zurückgenommen`, by);
   return { state, booking };
 }
+
+/** Alle Zahlungen einer Anmeldung für die Admin-Liste. */
+export const allPayments = (booking) => {
+  const open = openPayments(booking);
+  return booking.payments
+    .map((p) => (p.state === "paid" ? { ...p, code: paymentCode(booking, p.no), undoable: canUndo(booking, p) } : open.find((o) => o.no === p.no)))
+    .filter(Boolean);
+};
 
 function changeablePaid(state, person, trainId) {
   const train = person.trains[trainId];
@@ -344,6 +365,7 @@ export function swapTrain(prev, token, personId, fromId, toId) {
     person.trains[toId] = { ...train, price: fresh.price, swapTo: undefined };
     delete person.trains[fromId];
   }
+  startPayment(booking);
   log(booking, `${fullName(person)}: ${trainById(fromId).name} gegen ${trainById(toId).name} ${extra > 0 ? `tauschen, ${extra} € Aufpreis offen` : "getauscht"}`);
   return { state, booking };
 }
@@ -419,28 +441,6 @@ export function setBand(prev, token, personId, trainId, given, by) {
   return { state, booking };
 }
 
-/** Abgebrochene Bezahlungen verfallen, der Platz wird wieder frei. */
-export function expireHolds(prev, now = Date.now()) {
-  const expired = (t) => t.state === "open" && t.hold !== null && t.hold <= now;
-  if (!prev.bookings.some((b) => openItems(b).some((i) => i.hold !== null && i.hold <= now))) return prev;
-  const state = copy(prev);
-  for (const booking of state.bookings) {
-    for (const person of booking.persons) {
-      if (person.allIn && expired(person.allIn)) {
-        dropAllIn(person);
-        log(booking, `${fullName(person)}: All-Inclusive verfallen, nicht bezahlt`, "Automatik");
-      }
-      for (const [id, t] of entries(person)) {
-        if (!expired(t)) continue;
-        dropOpen(person, id);
-        log(booking, `${fullName(person)}: ${trainById(id).name} verfallen, nicht bezahlt`, "Automatik");
-      }
-    }
-  }
-  dropEmpty(state);
-  return state;
-}
-
 function dropEmpty(state) {
   // Wer bezahlt und alles weitergegeben hat, bleibt stehen, damit sein Geld nachvollziehbar ist.
   for (const b of state.bookings) b.persons = b.persons.filter((p) => entries(p).length || p.paid > 0);
@@ -460,12 +460,29 @@ export function setSeats(prev, seats) {
   return { state };
 }
 
-/** Nimmt eine ganze Anmeldung heraus, zum Beispiel eine zum Ausprobieren. Die Nummer wird nicht neu vergeben. */
+/** Nimmt eine ganze Anmeldung heraus. Die Nummer wird nicht neu vergeben. */
 export function removeBooking(prev, token) {
   const state = copy(prev);
-  getBooking(state, token);
+  const booking = getBooking(state, token);
   state.bookings = state.bookings.filter((b) => b.token !== token);
-  return { state };
+  return { state, booking };
+}
+
+/** Nimmt alles Unbezahlte heraus, Bezahltes bleibt. affected: wer eine Mail bekommen muss. */
+export function removeUnpaid(prev, by) {
+  const state = copy(prev);
+  const affected = [];
+  for (const booking of state.bookings) {
+    if (!openItems(booking).length) continue;
+    affected.push({ booking, firstName: booking.persons[0].firstName });
+    for (const person of booking.persons) {
+      if (person.allIn?.state === "open") dropAllIn(person);
+      for (const [id, t] of entries(person)) if (t.state === "open") dropOpen(person, id);
+    }
+    log(booking, "Unbezahltes entfernt", by);
+  }
+  dropEmpty(state);
+  return { state, affected };
 }
 
 // --- Stand, Uhrzeit und was wer sehen darf -------------------------------------------------------
@@ -478,7 +495,7 @@ export function clock(date = new Date()) {
   return { today, late: Number(time.slice(0, 2)) >= CLOSE_HOUR };
 }
 
-const HELPER_ONLY = ["log", "by", "linkSentAt"];
+const HELPER_ONLY = ["log", "by", "undo", "linkSentAt", "mailFailed"];
 /** Was ein Gast bekommt: die eigene Anmeldung und von den anderen nur, wie viele Plätze weg sind. */
 export function guestView(state, token) {
   const own = token ? state.bookings.filter((b) => b.token === token) : [];
@@ -498,5 +515,5 @@ export const summary = (state) => ({
 });
 
 // Nur diese Namen nimmt der Server an. createBooking ruft er selbst auf, weil es kein token hat.
-export const GUEST_ACTIONS = { addTrains, removeOpenTrain, upgradeToAllIn, cancelAllIn, choosePayment, swapTrain, passOn, passOnAllIn };
-export const ADMIN_ACTIONS = { confirmPayment, markSent, setBand, setSeats, removeBooking };
+export const GUEST_ACTIONS = { addTrains, removeOpenTrain, upgradeToAllIn, cancelAllIn, swapTrain, passOn, passOnAllIn };
+export const ADMIN_ACTIONS = { confirmPayment, undoPayment, markSent, setBand, setSeats, removeBooking, removeUnpaid };
