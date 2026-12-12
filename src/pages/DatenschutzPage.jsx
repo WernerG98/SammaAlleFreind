@@ -44,6 +44,11 @@ export default function DatenschutzPage() {
           zur Zahlungszuordnung verwendet. Rechtsgrundlage ist die Erfüllung eines Vertrags bzw. vorvertraglicher
           Maßnahmen (Art. 6 Abs. 1 lit. b DSGVO).
         </p>
+        <p className="mt-2">
+          Bekommst du für eine Veranstaltung etwas per Post (zum Beispiel das Band für All-Inclusive beim Fasching),
+          speichern wir dafür auch deine Anschrift. Meldest du andere Personen mit an oder gibst du einen Platz
+          weiter, speichern wir auch deren Vor- und Nachnamen.
+        </p>
 
         <h3 className="font-medium text-gray-100 mt-3 mb-1">Warteliste</h3>
         <p>

@@ -442,7 +442,7 @@ export default function HomePage() {
                     )}
                     <p className="text-sm text-amber-200/80 mt-1">
                       {event.pricePerPerson
-                        ? `${Number(event.pricePerPerson).toLocaleString("de-DE", {
+                        ? `${event.fasching ? "ab " : ""}${Number(event.pricePerPerson).toLocaleString("de-DE", {
                             minimumFractionDigits: 2,
                             maximumFractionDigits: 2,
                           })} € pro Person`

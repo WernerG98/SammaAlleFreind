@@ -1,5 +1,6 @@
 import { Resend } from "resend";
 import { timeSuffix } from "../../src/lib/eventTime.js";
+import { TRAINS } from "../../src/fasching/logic.js";
 
 const apiKey = process.env.RESEND_API_KEY;
 const resend = apiKey ? new Resend(apiKey) : null;
@@ -265,4 +266,86 @@ export function buildWaitlistOfferHtml({ firstName, event, eventUrl, responseUrl
     </p>
     ${externalOrganizerNote(event)}
   `;
+}
+
+// --- Fasching (src/fasching): Namen und Adressen kommen von Gästen, deshalb alles escapen ---
+
+const escapeHtml = (value) =>
+  String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+
+const TRAIN_DAY = { timeZone: "UTC", weekday: "short", day: "numeric", month: "numeric" };
+const trainLabel = (train) => `${train.name} (${new Date(`${train.date}T00:00:00Z`).toLocaleDateString("de-DE", TRAIN_DAY)})`;
+
+function faschingPersonalLink(url) {
+  return `
+    <p>${mailButton(escapeHtml(url), "Meine Züge ansehen und ändern", "#0d9488")}</p>
+    <p style="font-size: 13px; color: #555;">
+      Der Link gilt nur für deine Anmeldung, also bitte nicht weiterschicken. Du kannst dort Züge dazunehmen,
+      tauschen oder weitergeben.
+    </p>`;
+}
+
+export function buildFaschingLinkHtml({ event, booking, url }) {
+  return wrapRichTextHtml(`
+    <p>Servus ${escapeHtml(booking.persons[0].firstName)},</p>
+    <p>hier ist der Link zu deiner Anmeldung ${booking.code} für <strong>${escapeHtml(event.title)}</strong>.</p>
+    ${faschingPersonalLink(url)}
+    <p style="font-size: 13px; color: #555;">Du hast keinen Link angefordert? Dann kannst du die Mail einfach löschen.</p>
+  `);
+}
+
+export function buildFaschingPaymentHtml({ event, booking, payment, url }) {
+  const rows =
+    payment.method === "PayPal"
+      ? [["PayPal", event.paypalLink], ["Betrag", `${payment.amount} €`], ["Mitteilung", payment.code]]
+      : [
+          ["Empfänger", event.accountHolder],
+          ["IBAN", event.iban],
+          ["BIC", event.bic],
+          ["Betrag", `${payment.amount} €`],
+          ["Verwendungszweck", payment.code],
+        ];
+  return wrapRichTextHtml(`
+    <p>Servus ${escapeHtml(booking.persons[0].firstName)},</p>
+    <p>
+      deine Plätze für <strong>${escapeHtml(event.title)}</strong> sind reserviert. Fest dabei bist du, sobald wir
+      die Zahlung gesehen haben.
+    </p>
+    <table style="border-collapse: collapse;">
+      ${rows
+        .filter(([, value]) => value)
+        .map(
+          ([label, value]) =>
+            `<tr><td style="padding: 3px 16px 3px 0; color: #555;">${label}</td><td style="padding: 3px 0;"><strong>${escapeHtml(value)}</strong></td></tr>`
+        )
+        .join("")}
+    </table>
+    <p>Bitte genau ${payment.code} dazuschreiben, daran erkennen wir deine Zahlung. Schon erledigt? Dann passt alles.</p>
+    ${faschingPersonalLink(url)}
+  `);
+}
+
+export function buildFaschingPaidHtml({ event, booking, amount, url }) {
+  const list = booking.persons
+    .map((person) => {
+      const name = escapeHtml(`${person.firstName} ${person.lastName}`);
+      if (person.allIn?.state === "paid") return `<li>${name}: All-Inclusive, alle fünf Züge</li>`;
+      const paid = TRAINS.filter((t) => person.trains[t.id]?.state === "paid").map(trainLabel);
+      return paid.length ? `<li>${name}: ${paid.join(", ")}</li>` : "";
+    })
+    .join("");
+  const waiting = booking.persons.some((p) => p.allIn?.state === "paid" && !p.allIn.sent);
+  const single = booking.persons.some((p) => !p.allIn);
+  return wrapRichTextHtml(`
+    <p>Servus ${escapeHtml(booking.persons[0].firstName)},</p>
+    <p>${amount > 0 ? `deine ${amount} € für <strong>${escapeHtml(event.title)}</strong> sind angekommen.` : `deine Zahlung für <strong>${escapeHtml(event.title)}</strong> ist angekommen.`} Fest dabei:</p>
+    <ul>${list}</ul>
+    ${waiting ? "<p>Das Band für All-Inclusive kommt per Post. Es gilt für alle fünf Züge, bitte jedes Mal mitnehmen.</p>" : ""}
+    ${single ? "<p>Für einzelne Züge bekommst du das Band am Zugtag. Es reicht dein Name, und nimm bitte den Ausweis mit.</p>" : ""}
+    ${faschingPersonalLink(url)}
+  `);
 }

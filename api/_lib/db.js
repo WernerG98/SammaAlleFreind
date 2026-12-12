@@ -91,6 +91,7 @@ export function withRemainingSeats(event, { password, listMode = false } = {}) {
       comingSoon: false,
       earlyAccessEnabled: event.earlyAccessEnabled,
       isPrivate: event.isPrivate,
+      fasching: Boolean(event.fasching),
       locked: true,
       isExternal: event.isExternal,
       externalOrganizer: event.externalOrganizer,
@@ -133,6 +134,7 @@ export function withRemainingSeats(event, { password, listMode = false } = {}) {
     isExternal: event.isExternal,
     externalOrganizer: event.externalOrganizer,
     externalContactEmail: event.externalContactEmail,
+    fasching: Boolean(event.fasching),
     locked: false,
     registrationOpen: isRegistrationOpen(event),
     // Der manuelle Zuschlag zählt nur in der Wer-wär-dabei-Phase, nicht auf der echten Warteliste.

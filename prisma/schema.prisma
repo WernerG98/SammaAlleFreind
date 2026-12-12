@@ -45,6 +45,7 @@ model Event {
   registrations Registration[]
   interests     EventInterest[]
   seatReleases  SeatRelease[]
+  fasching      Fasching?
 }
 
 model Bus {
@@ -116,6 +117,16 @@ model SeatRelease {
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([closedAt, releasedAt])
+}
+
+// Fasching-Anmeldung: eine Anmeldung für alle Züge. Gibt es diese Zeile, zeigt die Veranstaltung
+// statt der normalen Slots die Seiten aus src/fasching. Aufbau von data: src/fasching/logic.js.
+model Fasching {
+  eventId   String   @id
+  data      Json
+  updatedAt DateTime @updatedAt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 }
 
 model NewsletterSubscriber {

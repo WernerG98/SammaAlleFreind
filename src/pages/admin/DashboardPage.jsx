@@ -153,7 +153,9 @@ export default function DashboardPage() {
                     })}${timeSuffix(event.eventDate)}`
                   : "Datum offen"}{" "}
                 ·{" "}
-                {event._count.registrations} Anmeldungen · {event.buses.length} Slot(s)
+                {event.fasching
+                  ? `${event.fasching.persons} ${event.fasching.persons === 1 ? "Person" : "Personen"} angemeldet · offene Zahlungen: ${event.fasching.waiting}`
+                  : `${event._count.registrations} Anmeldungen · ${event.buses.length} Slot(s)`}
                 {event._count.interests > 0 && (
                   <>
                     {" "}
@@ -195,7 +197,10 @@ export default function DashboardPage() {
               )}
             </div>
             <div className="flex gap-3 text-sm shrink-0">
-              <Link to={`/admin/veranstaltungen/${event.id}/anmeldungen`} className="text-teal-400 hover:underline py-2">
+              <Link
+                to={event.fasching ? `/admin/fasching/${event.slug}` : `/admin/veranstaltungen/${event.id}/anmeldungen`}
+                className="text-teal-400 hover:underline py-2"
+              >
                 Anmeldungen
               </Link>
               <Link to={`/admin/veranstaltungen/${event.id}`} className="text-sky-400 hover:underline py-2">

@@ -11,3 +11,6 @@ dev-db/migrations
 
 .vercel
 .env*
+
+# Alte Fasching-Testseite (nur lokal, die echte Anmeldung liegt in src/fasching)
+fasching-test_alt_*/

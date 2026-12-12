@@ -1,6 +1,7 @@
 import { prisma, parseCapacity, normalizeIbanOrBic, parseEndDate } from "../../_lib/db.js";
 import { requireAdmin } from "../../_lib/auth.js";
 import { sendEmail, wrapRichTextHtml } from "../../_lib/email.js";
+import { summary } from "../../../src/fasching/logic.js";
 
 const STATS_TREND_MONTHS = 6;
 
@@ -119,7 +120,7 @@ export default async function handler(req, res) {
     const events = await prisma.event.findMany({
       where: isExternalRole ? { isExternal: true } : undefined,
       orderBy: { eventDate: "asc" },
-      include: { buses: true, _count: { select: { registrations: true, interests: true } } },
+      include: { buses: true, fasching: true, _count: { select: { registrations: true, interests: true } } },
     });
 
     // Offene Zahlungen pro Veranstaltung (jede unbezahlte Anmeldung ist eine Person).
@@ -132,7 +133,13 @@ export default async function handler(req, res) {
 
     return res
       .status(200)
-      .json(events.map((event) => ({ ...event, unpaidRegistrations: unpaidByEvent.get(event.id) || 0 })));
+      .json(
+        events.map((event) => ({
+          ...event,
+          fasching: event.fasching && summary(event.fasching.data),
+          unpaidRegistrations: unpaidByEvent.get(event.id) || 0,
+        }))
+      );
   }
 
   if (req.method === "POST") {
