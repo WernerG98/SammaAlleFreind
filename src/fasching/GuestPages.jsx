@@ -5,7 +5,7 @@ import { formatIban } from "../lib/iban.js";
 import HighlightRow from "../components/HighlightRow.jsx";
 import {
   ALL_IN_UNTIL, allInBlocked, allInOpen, canAdd, canChange, canTransfer, CHANGE_DAYS_BEFORE, CLOSE_HOUR, fullName, MAX_PEOPLE, ON_SITE_EXTRA,
-  onlineOpen, openItems, openPayments, personDue, PRICE_ALL_IN, PRICE_ALL_SINGLE, priceFor, REFUND_DAYS_BEFORE, seatsLeft, trainById, trainPrice, TRAINS,
+  onlineOpen, openItems, openPayments, personDue, PRICE_ALL_IN, PRICE_ALL_SINGLE, priceFor, REFUND_DAYS_BEFORE, REFUND_UNTIL, seatsLeft, trainById, trainPrice, TRAINS,
 } from "./logic.js";
 import { useFasching } from "./store.jsx";
 import { AddressFields, Band, Card, CopyRow, emptyAddress, ErrorText, euro, formatDate, LinkRow, NameFields, inputClass, primaryClass, smallClass } from "./ui.jsx";
@@ -14,6 +14,7 @@ import { compactDangerButtonClass } from "../components/buttonStyles.js";
 const ALL_IDS = TRAINS.map((t) => t.id);
 const emptyPerson = () => ({ firstName: "", lastName: "", allIn: false, trains: [] });
 const UNTIL = formatDate(ALL_IN_UNTIL, { day: "numeric", month: "long" });
+const REFUND_DATE = formatDate(REFUND_UNTIL, { day: "numeric", month: "long" });
 const ALL_IN_TEXT = `Alle fünf Züge, einzeln wären es ${euro(PRICE_ALL_SINGLE)}. Band kommt per Post. Nur bis ${UNTIL}.`;
 const chosenTrains = (person) => (person.allIn ? ALL_IDS : person.trains);
 
@@ -171,8 +172,8 @@ export function SignupPage({ children }) {
 
       <div className="space-y-2 rounded-lg border border-amber-800 bg-amber-950/40 p-4 text-sm text-amber-200">
         <p>
-          Das Geld wird nur bis {REFUND_DAYS_BEFORE} Tage vor dem jeweiligen Zug zurückerstattet, bei All-Inclusive bis {UNTIL}. Danach
-          ist eine Rückerstattung nicht mehr möglich. Schreib uns dafür über das Kontaktformular auf der Startseite.
+          Das Geld wird nur bis {REFUND_DAYS_BEFORE} Tage vor dem ersten Zug zurückerstattet, also bis {REFUND_DATE}. Das gilt für alle
+          Züge. Danach ist eine Rückerstattung nicht mehr möglich. Schreib uns dafür über das Kontaktformular auf der Startseite.
         </p>
         <p>Weitergeben kannst du deinen Platz bis {CHANGE_DAYS_BEFORE} Tage vorher, einzelne Züge auch tauschen.</p>
         <p>

@@ -13,10 +13,12 @@ export const PRICE_ALL_SINGLE = TRAINS.reduce((sum, t) => sum + t.price, 0);
 // Getränke sind bei jedem Zug dabei. All-Inclusive: alle fünf Züge zum Festpreis, nur vorab, weil das Band per Post kommt.
 export const PRICE_ALL_IN = 100;
 export const ALL_IN_DAYS_BEFORE = 14; // letzter Buchungstag, so viele Tage vor dem ersten Zug
-export const ALL_IN_UNTIL = new Date(Date.parse(`${TRAINS[0].date}T00:00:00Z`) - ALL_IN_DAYS_BEFORE * 86400000).toISOString().slice(0, 10);
+const daysBeforeFirstTrain = (days) => new Date(Date.parse(`${TRAINS[0].date}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
+export const ALL_IN_UNTIL = daysBeforeFirstTrain(ALL_IN_DAYS_BEFORE);
 export const ON_SITE_EXTRA = 5; // Aufschlag für Nachzügler, die nach dem Anmeldeschluss zu den Helfern kommen
 export const CLOSE_HOUR = 20; // online anmelden bis zum Vorabend um diese Uhrzeit
-export const REFUND_DAYS_BEFORE = 14; // Geld zurück bis so viele Tage vor dem Zug, danach nur noch tauschen oder weitergeben
+export const REFUND_DAYS_BEFORE = 14; // Geld zurück bis so viele Tage vor dem ersten Zug, für alle Züge. Danach nur noch tauschen oder weitergeben
+export const REFUND_UNTIL = daysBeforeFirstTrain(REFUND_DAYS_BEFORE);
 export const MAX_PEOPLE = 10; // pro Anmeldung auf einmal
 export const CHANGE_DAYS_BEFORE = 2; // Tauschen, Weitergeben und Überweisen bis so viele Tage vorher
 

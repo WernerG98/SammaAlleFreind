@@ -47,6 +47,7 @@ test("Preise: Schönau 30 €, alle anderen 25 €, All-Inclusive 100 €", () =
   assert.deepEqual(L.TRAINS.map((t) => t.price), [25, 30, 25, 25, 25]);
   assert.equal(L.PRICE_ALL_SINGLE, 130);
   assert.equal(L.ALL_IN_UNTIL, "2027-01-17");
+  assert.equal(L.REFUND_UNTIL, "2027-01-17");
   assert.equal(L.priceFor(["triftern", "schoenau"], false, empty()), 55);
   assert.equal(L.priceFor(ALL, true, empty()), 100);
 });
