@@ -8,6 +8,7 @@ import CapacityBar from "../components/CapacityBar.jsx";
 import Skeleton from "../components/Skeleton.jsx";
 import StickyCta from "../components/StickyCta.jsx";
 import AttendeesStrip from "../components/AttendeesStrip.jsx";
+import { ATTENDEES_SHOWN_FROM } from "../lib/attendees.js";
 import { formatDeadlineHint } from "../lib/deadline.js";
 import { useToast } from "../components/Toast.jsx";
 import { timeSuffix } from "../lib/eventTime.js";
@@ -527,9 +528,9 @@ export default function EventPage() {
         <div className="mt-4 text-gray-300" dangerouslySetInnerHTML={{ __html: event.description }} />
       )}
 
-      {hasUnlimitedSlot && registeredTotal > 0 && (
+      {hasUnlimitedSlot && registeredTotal >= ATTENDEES_SHOWN_FROM && (
         <AttendeesStrip className="mt-6">
-          {registeredTotal === 1 ? "1 Person ist dabei" : `${registeredTotal} Personen sind dabei`}
+          {registeredTotal} Personen sind dabei
         </AttendeesStrip>
       )}
 

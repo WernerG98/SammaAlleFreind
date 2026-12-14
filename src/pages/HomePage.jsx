@@ -7,6 +7,7 @@ import CapacityBar from "../components/CapacityBar.jsx";
 import { EventCardSkeleton } from "../components/Skeleton.jsx";
 import { formatDeadlineHint } from "../lib/deadline.js";
 import AttendeesStrip from "../components/AttendeesStrip.jsx";
+import { ATTENDEES_SHOWN_FROM } from "../lib/attendees.js";
 import { timeSuffix, hasStartTime, eventStartCutoff } from "../lib/eventTime.js";
 import { buttonClass } from "../components/buttonStyles.js";
 
@@ -88,10 +89,6 @@ function getEventMeta(event) {
   const totalRegistered = event.buses.reduce((sum, b) => sum + (b.registered || 0), 0);
 
   return { status: closed ? "closed" : "open", totalCapacity, totalRemaining, totalRegistered, hasUnlimitedBus, soldOut, closed };
-}
-
-function attendeesLabel(count) {
-  return count === 1 ? "1 Person ist dabei" : `${count} Personen sind dabei`;
 }
 
 function ExternalCta() {
@@ -218,8 +215,8 @@ function FeaturedEvent({ event, countdown }) {
           {totalCapacity > 0 && ` · ${totalRemaining} von ${totalCapacity} Plätzen frei`}
         </p>
         {totalCapacity > 0 && <CapacityBar capacity={totalCapacity} remaining={totalRemaining} className="mt-2 max-w-[260px]" />}
-        {hasUnlimitedBus && totalRegistered > 0 && (
-          <AttendeesStrip className="mt-2 max-w-[260px]">{attendeesLabel(totalRegistered)}</AttendeesStrip>
+        {hasUnlimitedBus && totalRegistered >= ATTENDEES_SHOWN_FROM && (
+          <AttendeesStrip className="mt-2 max-w-[260px]">{totalRegistered} Personen sind dabei</AttendeesStrip>
         )}
         {event.registrationOpen && <DeadlineHint deadline={event.registrationDeadline} />}
         {soldOut && event.registrationOpen && event.waitlistCount > 0 && (
@@ -629,8 +626,8 @@ export default function HomePage() {
                   {!event.registrationOpen && (
                     <p className="text-sm mt-2 font-semibold text-red-400">Anmeldefrist abgelaufen</p>
                   )}
-                  {hasUnlimitedBus && totalRegistered > 0 && (
-                    <AttendeesStrip className="mt-2 max-w-[260px]">{attendeesLabel(totalRegistered)}</AttendeesStrip>
+                  {hasUnlimitedBus && totalRegistered >= ATTENDEES_SHOWN_FROM && (
+                    <AttendeesStrip className="mt-2 max-w-[260px]">{totalRegistered} Personen sind dabei</AttendeesStrip>
                   )}
                   {totalCapacity > 0 && (
                     <>
