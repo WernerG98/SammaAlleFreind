@@ -128,6 +128,7 @@ export default async function handler(req, res) {
           firstName: registration.firstName,
           event: registration.event,
           busName: targetBus.name,
+          address: registration.address,
         }),
       });
     } else if (changingBus) {

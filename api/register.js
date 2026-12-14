@@ -44,6 +44,7 @@ export default async function handler(req, res) {
     additionalPeople,
     newsletterOptIn,
     comment,
+    address,
     waitlist,
     interestedBusId,
     password,
@@ -127,6 +128,15 @@ export default async function handler(req, res) {
     return res.status(404).json({ error: "Anmeldung für diese Veranstaltung nicht mehr möglich." });
   }
 
+  let postalAddress = null;
+  if (event.addressRequired) {
+    const [street, zip, city] = [address?.street, address?.zip, address?.city].map((v) => String(v ?? "").trim());
+    if (!street || !/^\d{4,5}$/.test(zip) || !city) {
+      return res.status(400).json({ error: "Bitte Straße, PLZ und Ort vollständig angeben." });
+    }
+    postalAddress = `${street}, ${zip} ${city}`;
+  }
+
   const bus = await prisma.bus.findUnique({
     where: { id: busId },
     include: { registrations: { select: { id: true } } },
@@ -194,6 +204,7 @@ export default async function handler(req, res) {
           email: normalizedEmail,
           newsletterOptIn: Boolean(newsletterOptIn),
           comment: event.commentsEnabled ? comment?.trim() || null : null,
+          address: postalAddress,
           paid: isFree,
           paidAt: isFree ? new Date() : null,
         },
@@ -226,6 +237,7 @@ export default async function handler(req, res) {
         event,
         busName: bus.name,
         isFree: true,
+        address: postalAddress,
       }),
     });
   }

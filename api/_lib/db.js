@@ -131,6 +131,7 @@ export function withRemainingSeats(event, { password, listMode = false } = {}) {
     earlyAccessEnabled: event.earlyAccessEnabled,
     isPrivate: event.isPrivate,
     commentsEnabled: event.commentsEnabled,
+    addressRequired: event.addressRequired,
     isExternal: event.isExternal,
     externalOrganizer: event.externalOrganizer,
     externalContactEmail: event.externalContactEmail,

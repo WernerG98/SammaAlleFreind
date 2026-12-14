@@ -39,6 +39,7 @@ model Event {
   isPrivate           Boolean @default(false)
   privatePassword     String?
   commentsEnabled     Boolean @default(false)
+  addressRequired     Boolean @default(false) // Postadresse als Pflichtfeld, z. B. um Bänder zu verschicken
   createdAt      DateTime @default(now())
 
   buses         Bus[]
@@ -70,6 +71,7 @@ model Registration {
   email           String
   newsletterOptIn Boolean   @default(false)
   comment         String?
+  address         String? // "Straße 1, 12345 Ort", nur für Admins sichtbar
   paid            Boolean   @default(false)
   paidAt          DateTime?
   cancelToken     String?   @unique

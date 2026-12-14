@@ -103,6 +103,7 @@ export default function EventPage() {
     busId: "",
     newsletterOptIn: false,
     comment: "",
+    address: { street: "", zip: "", city: "" },
     website: "",
   });
   const [additionalPeople, setAdditionalPeople] = useState([]);
@@ -722,6 +723,53 @@ export default function EventPage() {
                   ))}
                 </div>
               )}
+            </div>
+          )}
+
+          {event.addressRequired && !isWaitlistSelected && (
+            <div className="space-y-4">
+              <div>
+                <label className="block text-sm font-medium mb-1 text-gray-300" htmlFor="address-street">Straße und Hausnummer</label>
+                <input
+                  required
+                  id="address-street"
+                  autoComplete="street-address"
+                  className="w-full border border-gray-700 bg-gray-800 text-gray-100 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-500"
+                  value={form.address.street}
+                  onChange={(e) => setForm({ ...form, address: { ...form.address, street: e.target.value } })}
+                />
+              </div>
+              <div className="grid grid-cols-[7rem_1fr] gap-4">
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-gray-300" htmlFor="address-zip">PLZ</label>
+                  <input
+                    required
+                    id="address-zip"
+                    autoComplete="postal-code"
+                    inputMode="numeric"
+                    pattern="[0-9]{4,5}"
+                    title="4 oder 5 Ziffern"
+                    className="w-full border border-gray-700 bg-gray-800 text-gray-100 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-500"
+                    value={form.address.zip}
+                    onChange={(e) => setForm({ ...form, address: { ...form.address, zip: e.target.value } })}
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium mb-1 text-gray-300" htmlFor="address-city">Ort</label>
+                  <input
+                    required
+                    id="address-city"
+                    autoComplete="address-level2"
+                    className="w-full border border-gray-700 bg-gray-800 text-gray-100 rounded-lg px-3 py-2 focus:outline-none focus:border-teal-500"
+                    value={form.address.city}
+                    onChange={(e) => setForm({ ...form, address: { ...form.address, city: e.target.value } })}
+                  />
+                </div>
+              </div>
+              <p className="text-xs text-gray-400">
+                Wir schicken alles per Post an diese Adresse
+                {additionalPeople.length > 0 ? ", auch für die weiteren Personen." : "."}
+              </p>
             </div>
           )}
 

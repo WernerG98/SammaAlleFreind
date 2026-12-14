@@ -38,7 +38,9 @@ function externalOrganizerNote(event) {
   `;
 }
 
-export function buildConfirmationEmailHtml({ firstName, names, event, busName, isFree }) {
+const escapeHtml = (text) => text.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+export function buildConfirmationEmailHtml({ firstName, names, event, busName, isFree, address }) {
   const allNames = names && names.length > 0 ? names : [firstName];
   const isGroup = allNames.length > 1;
   const namesList = isGroup ? `<ul>${allNames.map((n) => `<li>${n}</li>`).join("")}</ul>` : "";
@@ -59,6 +61,7 @@ export function buildConfirmationEmailHtml({ firstName, names, event, busName, i
       }
     </p>
     ${namesList}
+    ${address ? `<p>Per Post schicken wir alles an: <strong>${escapeHtml(address)}</strong>. Stimmt die Adresse nicht? Dann antworte einfach auf diese Mail.</p>` : ""}
     <p>${isGroup ? "Wir freuen uns auf euch!" : "Wir freuen uns auf dich!"}</p>
     <hr />
     <p><strong>Veranstaltung:</strong> ${event.title}<br/>

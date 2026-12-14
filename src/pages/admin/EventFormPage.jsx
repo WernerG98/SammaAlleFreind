@@ -86,6 +86,7 @@ export default function EventFormPage() {
     accountHolder: "",
     noRegistrationRequired: false,
     commentsEnabled: false,
+    addressRequired: false,
     earlyAccessEnabled: false,
     earlyAccessPassword: "",
     isPrivate: false,
@@ -164,6 +165,7 @@ export default function EventFormPage() {
           collectInterest: event.collectInterest || false,
           noRegistrationRequired: event.noRegistrationRequired || false,
           commentsEnabled: event.commentsEnabled || false,
+          addressRequired: event.addressRequired || false,
           eventDate: event.eventDate ? toDateTimeInputValue(event.eventDate) : "",
           eventEndDate: event.eventEndDate ? toDateTimeInputValue(event.eventEndDate) : "",
           registrationDeadline: event.registrationDeadline ? toDateInputValue(event.registrationDeadline) : "",
@@ -505,6 +507,15 @@ export default function EventFormPage() {
                       onChange={(e) => setForm({ ...form, commentsEnabled: e.target.checked })}
                     />
                     💬 Kommentare zulassen, Teilnehmer können bei der Anmeldung eine Nachricht hinterlassen
+                  </label>
+
+                  <label className="flex items-center gap-2 text-sm text-gray-300">
+                    <input
+                      type="checkbox"
+                      checked={form.addressRequired}
+                      onChange={(e) => setForm({ ...form, addressRequired: e.target.checked })}
+                    />
+                    📮 Postadresse abfragen (Pflichtfeld), wenn ihr den Teilnehmern etwas zuschicken wollt
                   </label>
                 </Section>
 

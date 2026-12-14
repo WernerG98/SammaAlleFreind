@@ -192,6 +192,7 @@ export default function RegistrationsPage() {
   const registrations = data?.registrations || [];
   const interests = data?.interests || [];
   const showComments = Boolean(event?.commentsEnabled) || registrations.some((r) => r.comment);
+  const showAddress = Boolean(event?.addressRequired) || registrations.some((r) => r.address);
 
   const busStats = useMemo(() => {
     return buses.map((bus) => {
@@ -380,6 +381,7 @@ export default function RegistrationsPage() {
       "Newsletter",
       "Bezahlt",
       "Angemeldet am",
+      ...(showAddress ? ["Adresse"] : []),
       ...(showComments ? ["Kommentar"] : []),
     ];
     const rows = filteredRegistrations.map((r) => [
@@ -390,6 +392,7 @@ export default function RegistrationsPage() {
       r.newsletterOptIn ? "Ja" : "Nein",
       r.paid ? "Ja" : "Nein",
       new Date(r.createdAt).toLocaleDateString("de-DE"),
+      ...(showAddress ? [r.address || ""] : []),
       ...(showComments ? [r.comment || ""] : []),
     ]);
     downloadCsv(`anmeldungen-${id}.csv`, headers, rows);
@@ -715,6 +718,7 @@ export default function RegistrationsPage() {
                     Entfernen
                   </button>
                 </div>
+                {showAddress && <p className="mt-2 text-xs text-gray-300">📮 {reg.address || "keine Adresse"}</p>}
                 {showComments && reg.comment && (
                   <p className="mt-2 text-xs whitespace-pre-wrap text-gray-300 bg-gray-800/60 rounded p-2">
                     {reg.comment}
@@ -737,6 +741,7 @@ export default function RegistrationsPage() {
                   <SortHeader field="newsletter">Newsletter</SortHeader>
                   <SortHeader field="paid">Bezahlt</SortHeader>
                   <SortHeader field="createdAt">Angemeldet</SortHeader>
+                  {showAddress && <th className="px-4 py-2 text-left font-semibold text-gray-500">Adresse</th>}
                   {showComments && <th className="px-4 py-2 text-left font-semibold text-gray-500">Kommentar</th>}
                   <th className="px-4 py-2"></th>
                 </tr>
@@ -772,6 +777,11 @@ export default function RegistrationsPage() {
                       />
                     </td>
                     <td className="px-4 py-2 whitespace-nowrap text-xs text-gray-400">{formatDateTime(reg.createdAt)}</td>
+                    {showAddress && (
+                      <td className="px-4 py-2 max-w-[220px] text-gray-300">
+                        {reg.address || <span className="text-gray-600">–</span>}
+                      </td>
+                    )}
                     {showComments && (
                       <td className="px-4 py-2 max-w-[220px] whitespace-pre-wrap text-gray-300">
                         {reg.comment || <span className="text-gray-600">–</span>}
