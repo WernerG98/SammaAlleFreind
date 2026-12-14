@@ -1,6 +1,5 @@
 import { Resend } from "resend";
 import { timeSuffix } from "../../src/lib/eventTime.js";
-import { canTransfer, openPayments, TRAINS } from "../../src/fasching/logic.js";
 
 const apiKey = process.env.RESEND_API_KEY;
 const resend = apiKey ? new Resend(apiKey) : null;
@@ -271,84 +270,4 @@ export function buildWaitlistOfferHtml({ firstName, event, eventUrl, responseUrl
     </p>
     ${externalOrganizerNote(event)}
   `;
-}
-
-// --- Fasching (src/fasching): Namen und Adressen kommen von Gästen, deshalb alles escapen ---
-
-export const escapeHtml = (value) =>
-  String(value ?? "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;");
-
-const TRAIN_DAY = { timeZone: "UTC", weekday: "short", day: "numeric", month: "numeric" };
-const trainLabel = (train) => `${train.name} (${new Date(`${train.date}T00:00:00Z`).toLocaleDateString("de-DE", TRAIN_DAY)})`;
-
-function faschingPersonalLink(url) {
-  return `
-    <p>${mailButton(escapeHtml(url), "Meine Anmeldung ansehen", "#0d9488")}</p>
-    <p style="font-size: 13px; color: #555;">
-      Der Link gilt nur für deine Anmeldung, also bitte nicht weiterschicken. Du siehst dort, ob deine
-      Zahlung da ist, und kannst dein Band auf jemand anderen übertragen.
-    </p>`;
-}
-
-export function buildFaschingLinkHtml({ event, booking, url }) {
-  return wrapRichTextHtml(`
-    <p>Servus ${escapeHtml(booking.persons[0].firstName)},</p>
-    <p>hier ist der Link zu deiner Anmeldung ${booking.code} für <strong>${escapeHtml(event.title)}</strong>.</p>
-    ${faschingPersonalLink(url)}
-    <p style="font-size: 13px; color: #555;">Du hast keinen Link angefordert? Dann kannst du die Mail einfach löschen.</p>
-  `);
-}
-
-function faschingPersonLine(person) {
-  const name = `<strong>${escapeHtml(`${person.firstName} ${person.lastName}`)}</strong>`;
-  const note = (state) => (state === "paid" ? "bezahlt" : "noch nicht bezahlt");
-  if (person.allIn) return `<li>${name}: Flat-Band, alle fünf Züge, ${note(person.allIn.state)}</li>`;
-  const trains = TRAINS.filter((t) => person.trains[t.id]).map((t) => `<li>${trainLabel(t)}, ${note(person.trains[t.id].state)}</li>`);
-  return `<li>${name}${trains.length ? `<ul>${trains.join("")}</ul>` : ": alle Plätze weitergegeben"}</li>`;
-}
-
-function faschingPaymentBlock(event, booking, payment, today) {
-  const rows = [
-    ["Betrag", `${payment.amount} €`],
-    ["Verwendungszweck", payment.code],
-    ...(event.paypalLink ? [["PayPal", event.paypalLink]] : []),
-    ...(event.iban && canTransfer(booking, today, payment.no)
-      ? [["Empfänger", event.accountHolder], ["IBAN", event.iban], ["BIC", event.bic]]
-      : []),
-  ];
-  return `
-    <p><strong>Noch zu zahlen</strong></p>
-    <table style="border-collapse: collapse;">
-      ${rows
-        .filter(([, value]) => value)
-        .map(
-          ([label, value]) =>
-            `<tr><td style="padding: 3px 16px 3px 0; color: #555;">${label}</td><td style="padding: 3px 0;"><strong>${escapeHtml(value)}</strong></td></tr>`
-        )
-        .join("")}
-    </table>
-    <p>Bitte genau ${payment.code} als Verwendungszweck oder PayPal-Mitteilung angeben, damit wir deine Zahlung zuordnen können.</p>`;
-}
-
-/** Alle Mails zu einer Fasching-Anmeldung: oben was passiert ist, darunter immer der ganze aktuelle Stand. */
-export function buildFaschingHtml({ event, booking, title, text, url, today }) {
-  const allIn = booking.persons.filter((p) => p.allIn);
-  const { street, zip, city } = booking.address || {};
-  const unsent = allIn.some((p) => !p.allIn.sent);
-  const single = booking.persons.some((p) => !p.allIn && Object.values(p.trains).some((t) => t.state === "paid"));
-  return wrapRichTextHtml(`
-    <h2>${title}</h2>
-    <p>Hallo ${escapeHtml(booking.persons[0].firstName)},</p>
-    <p>${text}</p>
-    <p><strong>Deine Anmeldung ${booking.code}</strong></p>
-    <ul>${booking.persons.map(faschingPersonLine).join("")}</ul>
-    ${openPayments(booking).map((payment) => faschingPaymentBlock(event, booking, payment, today)).join("")}
-    ${unsent ? `<p>Das Flat-Band schicken wir nach der Zahlung per Post an ${escapeHtml(`${street}, ${zip} ${city}`)}. Es gilt für alle fünf Züge, bitte jedes Mal mitnehmen. Stimmt die Adresse nicht? Dann antworte einfach auf diese Mail.</p>` : ""}
-    ${single ? "<p>Für einzelne Züge bekommst du das Band am Zugtag. Es reicht dein Name, und nimm bitte den Ausweis mit.</p>" : ""}
-    ${faschingPersonalLink(url)}
-  `);
 }

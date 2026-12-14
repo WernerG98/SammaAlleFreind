@@ -50,7 +50,6 @@ export default async function handler(req, res) {
     include: {
       buses: { include: { _count: { select: { registrations: true } } } },
       _count: { select: { interests: true } },
-      fasching: { select: { eventId: true } },
     },
   });
 

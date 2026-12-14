@@ -119,8 +119,7 @@ model SeatRelease {
   @@index([closedAt, releasedAt])
 }
 
-// Fasching-Anmeldung: eine Anmeldung für alle Züge. Gibt es diese Zeile, zeigt die Veranstaltung
-// statt der normalen Slots die Seiten aus src/fasching. Aufbau von data: src/fasching/logic.js.
+// Wird nicht mehr benutzt: Fasching läuft seit 14.12.2026 als normale Veranstaltung.
 model Fasching {
   eventId   String   @id
   data      Json

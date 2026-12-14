@@ -9,7 +9,8 @@ const EVENT_RETENTION_DAYS = 7;
 
 function getDeletionCountdown(event) {
   if (!event.eventDate || event.comingSoon) return null;
-  const eventDate = new Date(event.eventDate);
+  // Wie cleanupExpiredEvents in api/_lib/db.js: mehrtägige Veranstaltungen zählen ab dem Ende.
+  const eventDate = new Date(event.eventEndDate || event.eventDate);
   const now = new Date();
   if (eventDate >= now) return null;
 
@@ -154,9 +155,7 @@ export default function DashboardPage() {
                     })}${timeSuffix(event.eventDate)}`
                   : "Datum offen"}{" "}
                 ·{" "}
-                {event.fasching
-                  ? `${event.fasching.persons} ${event.fasching.persons === 1 ? "Person" : "Personen"} angemeldet · offene Zahlungen: ${event.fasching.waiting}`
-                  : `${event._count.registrations} Anmeldungen · ${event.buses.length} Slot(s)`}
+                {event._count.registrations} Anmeldungen · {event.buses.length} Slot(s)
                 {event._count.interests > 0 && (
                   <>
                     {" "}
@@ -199,7 +198,7 @@ export default function DashboardPage() {
             </div>
             <div className="flex flex-wrap gap-2 shrink-0">
               <Link
-                to={event.fasching ? `/admin/fasching/${event.slug}` : `/admin/veranstaltungen/${event.id}/anmeldungen`}
+                to={`/admin/veranstaltungen/${event.id}/anmeldungen`}
                 className={compactButtonClass}
               >
                 Anmeldungen

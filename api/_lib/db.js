@@ -29,11 +29,12 @@ export function normalizeIbanOrBic(value) {
 
 export const EVENT_RETENTION_DAYS = 7;
 
+// Mehrtägige Veranstaltungen zählen ab dem Ende, sonst wären sie samt Anmeldungen zu früh weg.
 export async function cleanupExpiredEvents() {
   const cutoff = new Date();
   cutoff.setDate(cutoff.getDate() - EVENT_RETENTION_DAYS);
   const expired = await prisma.event.findMany({
-    where: { eventDate: { lt: cutoff } },
+    where: { OR: [{ eventEndDate: { lt: cutoff } }, { eventEndDate: null, eventDate: { lt: cutoff } }] },
     select: { id: true, imageUrl: true },
   });
   if (expired.length === 0) return;
@@ -91,7 +92,6 @@ export function withRemainingSeats(event, { password, listMode = false } = {}) {
       comingSoon: false,
       earlyAccessEnabled: event.earlyAccessEnabled,
       isPrivate: event.isPrivate,
-      fasching: Boolean(event.fasching),
       locked: true,
       isExternal: event.isExternal,
       externalOrganizer: event.externalOrganizer,
@@ -134,7 +134,6 @@ export function withRemainingSeats(event, { password, listMode = false } = {}) {
     isExternal: event.isExternal,
     externalOrganizer: event.externalOrganizer,
     externalContactEmail: event.externalContactEmail,
-    fasching: Boolean(event.fasching),
     locked: false,
     registrationOpen: isRegistrationOpen(event),
     // Der manuelle Zuschlag zählt nur in der Wer-wär-dabei-Phase, nicht auf der echten Warteliste.

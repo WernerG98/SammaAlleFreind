@@ -58,12 +58,8 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "Bitte alle Felder gültig ausfüllen." });
   }
 
-  const event = await prisma.event.findUnique({
-    where: { id: eventId },
-    include: { fasching: { select: { eventId: true } } },
-  });
-  // Fasching hat eine eigene Anmeldung (api/_lib/fasching.js).
-  if (!event || !event.isOpen || event.fasching) {
+  const event = await prisma.event.findUnique({ where: { id: eventId } });
+  if (!event || !event.isOpen) {
     return res.status(404).json({ error: "Veranstaltung nicht gefunden." });
   }
 

@@ -11,8 +11,6 @@ import AttendeesStrip from "../components/AttendeesStrip.jsx";
 import { formatDeadlineHint } from "../lib/deadline.js";
 import { useToast } from "../components/Toast.jsx";
 import { timeSuffix } from "../lib/eventTime.js";
-import { FaschingProvider } from "../fasching/store.jsx";
-import { SignupPage } from "../fasching/GuestPages.jsx";
 import { buttonClass, textLinkClass, compactButtonClass, compactDangerButtonClass } from "../components/buttonStyles.js";
 
 function EventFlyer({ event }) {
@@ -297,20 +295,6 @@ export default function EventPage() {
             {unlocking ? "Wird geprüft…" : "Freischalten"}
           </button>
         </form>
-      </div>
-    );
-  }
-  if (event.fasching) {
-    return (
-      <div className="max-w-lg mx-auto px-1 pt-2 sm:px-4">
-        <FaschingProvider slug={slug} password={accessPassword}>
-          <SignupPage>
-            <EventFlyer event={event} />
-            {event.description && (
-              <div className="mt-4 text-gray-300" dangerouslySetInnerHTML={{ __html: event.description }} />
-            )}
-          </SignupPage>
-        </FaschingProvider>
       </div>
     );
   }

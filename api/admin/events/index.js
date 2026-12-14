@@ -1,8 +1,6 @@
 import { prisma, parseCapacity, normalizeIbanOrBic, parseEndDate } from "../../_lib/db.js";
 import { requireAdmin } from "../../_lib/auth.js";
 import { sendEmail, wrapRichTextHtml } from "../../_lib/email.js";
-import { summary } from "../../../src/fasching/logic.js";
-import { faschingRecipients } from "../../_lib/fasching.js";
 
 const STATS_TREND_MONTHS = 6;
 
@@ -121,7 +119,7 @@ export default async function handler(req, res) {
     const events = await prisma.event.findMany({
       where: isExternalRole ? { isExternal: true } : undefined,
       orderBy: { eventDate: "asc" },
-      include: { buses: true, fasching: true, _count: { select: { registrations: true, interests: true } } },
+      include: { buses: true, _count: { select: { registrations: true, interests: true } } },
     });
 
     // Offene Zahlungen pro Veranstaltung (jede unbezahlte Anmeldung ist eine Person).
@@ -137,7 +135,6 @@ export default async function handler(req, res) {
       .json(
         events.map((event) => ({
           ...event,
-          fasching: event.fasching && summary(event.fasching.data),
           unpaidRegistrations: unpaidByEvent.get(event.id) || 0,
         }))
       );
@@ -154,16 +151,14 @@ export default async function handler(req, res) {
 
       const owningEvent = await prisma.event.findUnique({
         where: { id: eventId },
-        select: { slug: true, isExternal: true, pricePerPerson: true, fasching: true },
+        select: { isExternal: true, pricePerPerson: true },
       });
       if (isExternalRole && (!owningEvent || !owningEvent.isExternal)) {
         return res.status(403).json({ error: "Dafür fehlen dir die Berechtigungen." });
       }
 
-      const isFasching = Boolean(owningEvent?.fasching);
-      const recipients = isFasching
-        ? []
-        : target === "interested"
+      const recipients =
+        target === "interested"
           ? await prisma.eventInterest.findMany({
               where: { eventId, ...(busId ? { busId } : {}) },
               select: { email: true },
@@ -201,19 +196,17 @@ export default async function handler(req, res) {
       const baseUrl = process.env.PUBLIC_BASE_URL || "http://localhost:3000";
       const pricePerPerson = owningEvent?.pricePerPerson ? Number(owningEvent.pricePerPerson) : 0;
 
-      const mails = isFasching
-        ? faschingRecipients(owningEvent, { target, trainId: busId })
-        : [...namesByEmail].map(([email, names]) => ({
-            email,
-            names,
-            amount: pricePerPerson
-              ? `${(pricePerPerson * names.length).toLocaleString("de-DE", {
-                  minimumFractionDigits: 2,
-                  maximumFractionDigits: 2,
-                })} €`
-              : "kostenlos",
-            links: [...paymentLinkIdsByEmail.get(email).values()].map((id) => `${baseUrl}/anmeldung/${id}/zahlung`),
-          }));
+      const mails = [...namesByEmail].map(([email, names]) => ({
+        email,
+        names,
+        amount: pricePerPerson
+          ? `${(pricePerPerson * names.length).toLocaleString("de-DE", {
+              minimumFractionDigits: 2,
+              maximumFractionDigits: 2,
+            })} €`
+          : "kostenlos",
+        links: [...paymentLinkIdsByEmail.get(email).values()].map((id) => `${baseUrl}/anmeldung/${id}/zahlung`),
+      }));
 
       let sent = 0;
       const failed = [];

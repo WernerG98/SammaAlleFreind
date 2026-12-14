@@ -1,14 +1,11 @@
 import { prisma, withRemainingSeats } from "../_lib/db.js";
 import { buildEventOgHtml } from "../_lib/ogPage.js";
-import { handleFasching } from "../_lib/fasching.js";
 import { processSeatReleasesSafely } from "../_lib/waitlist.js";
 
 export default async function handler(req, res) {
   const { slug } = req.query;
 
   if (req.method === "POST") {
-    if (req.body?.fasching) return handleFasching(req, res);
-
     const { email } = req.body || {};
     if (!email?.trim()) {
       return res.status(400).json({ error: "Bitte eine E-Mail-Adresse angeben." });
@@ -71,7 +68,6 @@ export default async function handler(req, res) {
     include: {
       buses: { include: { _count: { select: { registrations: true } } } },
       _count: { select: { interests: true } },
-      fasching: { select: { eventId: true } },
     },
   });
 

@@ -27,10 +27,9 @@ function paymentReminderTemplate(eventTitle) {
   };
 }
 
-/** Rundmail an Bezahlte oder Unbezahlte. groups: optionale Eingrenzung [[id, Name], …], beim Fasching die Züge. */
-export default function BulkEmailForm({ eventId, eventTitle, groups }) {
+/** Rundmail an Bezahlte oder Unbezahlte. */
+export default function BulkEmailForm({ eventId, eventTitle }) {
   const [target, setTarget] = useState("paid");
-  const [group, setGroup] = useState("");
   const [subject, setSubject] = useState("");
   const [bodyHtml, setBodyHtml] = useState("");
   const [editorKey, setEditorKey] = useState(0);
@@ -56,7 +55,7 @@ export default function BulkEmailForm({ eventId, eventTitle, groups }) {
     }
     setStatus("submitting");
     try {
-      const res = await api.post("/admin/events", { action: "send-email", eventId, target, busId: group || undefined, subject, bodyHtml });
+      const res = await api.post("/admin/events", { action: "send-email", eventId, target, subject, bodyHtml });
       setResult(res);
       setStatus("done");
     } catch (err) {
@@ -79,21 +78,6 @@ export default function BulkEmailForm({ eventId, eventTitle, groups }) {
             Noch nicht bezahlt
           </label>
         </div>
-        {groups && (
-          <select
-            aria-label="Zielgruppe"
-            value={group}
-            onChange={(e) => setGroup(e.target.value)}
-            className="w-full sm:w-64 border border-gray-700 bg-gray-800 text-gray-100 rounded px-3 py-2 text-sm focus:outline-none focus:border-teal-500"
-          >
-            <option value="">Alle</option>
-            {groups.map(([id, name]) => (
-              <option key={id} value={id}>
-                Nur {name}
-              </option>
-            ))}
-          </select>
-        )}
         <input
           required
           placeholder="Betreff"
