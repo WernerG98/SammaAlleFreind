@@ -6,7 +6,7 @@ import { FaschingProvider, useFasching } from "../../fasching/store.jsx";
 
 const TABS = [
   ["anmeldungen", "Anmeldungen", RegistrationsTab],
-  ["allinclusive", "All-Inclusive", AllInTab],
+  ["allinclusive", "Flat-Band", AllInTab],
   ["uebersicht", "Übersicht", OverviewTab],
   ["liste", "Zugtag-Liste", ListPage],
 ];

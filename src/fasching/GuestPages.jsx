@@ -4,62 +4,24 @@ import { api } from "../lib/api.js";
 import { formatIban } from "../lib/iban.js";
 import HighlightRow from "../components/HighlightRow.jsx";
 import {
-  ALL_IN_UNTIL, allInBlocked, allInOpen, canAdd, canChange, canTransfer, CHANGE_DAYS_BEFORE, CLOSE_HOUR, fullName, MAX_PEOPLE, ON_SITE_EXTRA,
-  onlineOpen, openItems, openPayments, personDue, PRICE_ALL_IN, PRICE_ALL_SINGLE, priceFor, REFUND_DAYS_BEFORE, REFUND_UNTIL, seatsLeft, trainById, trainPrice, TRAINS,
+  ALL_IN_UNTIL, allInBlocked, allInOpen, canChange, canTransfer, CHANGE_DAYS_BEFORE, fullName, MAX_PEOPLE, onlineOpen, openPayments,
+  personDue, PRICE_ALL_IN, PRICE_ALL_SINGLE, REFUND_DAYS_BEFORE, REFUND_UNTIL, seatsLeft, trainById, trainPrice, TRAINS,
 } from "./logic.js";
 import { useFasching } from "./store.jsx";
 import { AddressFields, Band, Card, CopyRow, emptyAddress, ErrorText, euro, formatDate, LinkRow, NameFields, inputClass, primaryClass, smallClass } from "./ui.jsx";
 import { compactDangerButtonClass } from "../components/buttonStyles.js";
 
-const ALL_IDS = TRAINS.map((t) => t.id);
-const emptyPerson = () => ({ firstName: "", lastName: "", allIn: false, trains: [] });
+const emptyPerson = () => ({ firstName: "", lastName: "" });
 const UNTIL = formatDate(ALL_IN_UNTIL, { day: "numeric", month: "long" });
 const REFUND_DATE = formatDate(REFUND_UNTIL, { day: "numeric", month: "long" });
-const ALL_IN_TEXT = `Alle fünf Züge, einzeln wären es ${euro(PRICE_ALL_SINGLE)}. Band kommt per Post. Nur bis ${UNTIL}.`;
-const chosenTrains = (person) => (person.allIn ? ALL_IDS : person.trains);
 
-function PlanChoice({ name, allIn, blocked, onChange }) {
-  const option = (value, title, text, disabled) => (
-    <label className={`flex gap-3 rounded-lg border px-3 py-3 ${allIn === value ? "border-teal-600 bg-teal-950/40" : "border-gray-800"} ${disabled ? "opacity-50" : "cursor-pointer hover:border-gray-600"}`}>
-      <input type="radio" name={name} className="mt-0.5 h-5 w-5 accent-teal-500" checked={allIn === value} disabled={disabled} onChange={() => onChange(value)} />
-      <span className="text-gray-100">
-        {title}
-        <span className="block text-sm text-gray-400">{text}</span>
-      </span>
-    </label>
-  );
-  return (
-    <div className="space-y-2">
-      {option(false, "Einzelne Züge", "Nur die Züge, die du anhakst", false)}
-      {option(true, `All-Inclusive für ${euro(PRICE_ALL_IN)}`, blocked || ALL_IN_TEXT, Boolean(blocked))}
-    </div>
-  );
-}
-
-function TrainCheckbox({ train, price, checked, onChange, disabled, note }) {
-  return (
-    <label
-      className={`flex items-center gap-3 rounded-lg border px-3 py-3 ${
-        checked ? "border-teal-600 bg-teal-950/40" : "border-gray-800"
-      } ${disabled ? "opacity-50" : "cursor-pointer hover:border-gray-600"}`}
-    >
-      <input type="checkbox" className="h-5 w-5 accent-teal-500" checked={checked} disabled={disabled} onChange={onChange} />
-      <Band id={train.id} />
-      <span className="flex-1 text-gray-100">
-        {train.name}
-        <span className="block text-sm text-gray-400">{formatDate(train.date)}{note && ` · ${note}`}</span>
-      </span>
-      <span className="text-gray-100 tabular-nums">{euro(price)}</span>
-    </label>
-  );
-}
-
-function seatNote(state, train, wanted = 0) {
-  if (!canAdd(train.id, state)) return "vorbei";
-  if (!onlineOpen(train.id, state)) return "online geschlossen";
-  const left = seatsLeft(state, train.id) - wanted;
-  if (seatsLeft(state, train.id) === 0) return "ausgebucht";
-  return left <= 5 ? `noch ${Math.max(0, left)} frei` : "";
+/** Warum es das Flat-Band für so viele Personen gerade nicht gibt, sonst null. */
+function soldOut(state, count) {
+  if (!allInOpen(state.today)) return `Das Flat-Band gab es nur bis ${UNTIL}, weil es per Post kommt. Tagesbänder bekommst du direkt am Wagen.`;
+  const full = TRAINS.find((t) => seatsLeft(state, t.id) < count);
+  if (!full) return null;
+  const left = seatsLeft(state, full.id);
+  return left === 0 ? "Das Flat-Band ist ausgebucht." : `Es ${left === 1 ? "ist nur noch 1 Flat-Band" : `sind nur noch ${left} Flat-Bänder`} frei.`;
 }
 
 const NOT_READY = "Anmelden geht, sobald wir die Bezahldaten eingetragen haben.";
@@ -78,87 +40,61 @@ export function SignupPage({ children }) {
   const [error, setError] = useState("");
 
   const update = (index, patch) => setPeople((prev) => prev.map((p, i) => (i === index ? { ...p, ...patch } : p)));
-  const wantedByOthers = (index, id) => people.filter((p, i) => i !== index && chosenTrains(p).includes(id)).length;
-  const available = (index, id) => onlineOpen(id, state) && seatsLeft(state, id) - wantedByOthers(index, id) > 0;
-  const total = people.reduce((sum, p) => sum + priceFor(chosenTrains(p), p.allIn, state), 0);
+  const closed = soldOut(state, 1); // gar nichts mehr frei, dann braucht es auch kein Formular
+  const blocked = soldOut(state, people.length);
 
   async function submit(e) {
     e.preventDefault();
-    const { token, error: message } = await run("createBooking", { email, people, accepted, address, newsletter });
+    const order = { email, people: people.map((p) => ({ ...p, allIn: true })), accepted, address, newsletter };
+    const { token, error: message } = await run("createBooking", order);
     if (message) setError(message);
     else navigate(`${base}/zahlung/${token}`);
   }
 
+  const intro = (
+    <div>
+      <h1 className="text-2xl font-bold text-gray-100">{title}</h1>
+      <a href="#anmelden" className={`${smallClass} mt-3 inline-block`}>Direkt zur Anmeldung</a>
+      {children}
+      <h2 id="anmelden" className="mt-8 scroll-mt-20 text-xl font-bold text-gray-100">Anmeldung</h2>
+      <HighlightRow to={`${base}/link`} title="Schon angemeldet?" className="mt-4">Hier deine Anmeldung ansehen, weitergeben oder nochmal zum Bezahllink</HighlightRow>
+    </div>
+  );
+  if (closed) return <div className="space-y-4">{intro}<Card><p className="text-gray-300">{closed}</p></Card></div>;
+
   return (
     <form onSubmit={submit} className="space-y-4">
-      <div>
-        <h1 className="text-2xl font-bold text-gray-100">{title}</h1>
-        <a href="#anmelden" className={`${smallClass} mt-3 inline-block`}>Direkt zur Anmeldung</a>
-        {children}
-        <h2 id="anmelden" className="mt-8 scroll-mt-20 text-xl font-bold text-gray-100">Anmelden</h2>
-        <p className="mt-1 text-gray-400">
-          Fünf Züge, einzeln oder als All-Inclusive. Getränke sind immer dabei. Mitfahren ab 18, nimm bitte den Ausweis mit.
-          Anmelden geht bis zum Vorabend um {CLOSE_HOUR} Uhr. Danach nur noch direkt bei uns und {euro(ON_SITE_EXTRA)} teurer.
-        </p>
-        <HighlightRow to={`${base}/link`} title="Schon angemeldet?" className="mt-4">Zug dazunehmen, tauschen oder weitergeben</HighlightRow>
-      </div>
+      {intro}
 
-      {people.map((person, index) => {
-        const missing = TRAINS.find((t) => !available(index, t.id));
-        const blocked = !allInOpen(state.today) ? `Ging nur bis ${UNTIL}, weil das Band per Post kommt.` : missing && `Geht nicht, ${missing.name} ist ${onlineOpen(missing.id, state) ? "voll" : "vorbei"}`;
-        return (
-          <Card key={index} title={people.length > 1 ? `Person ${index + 1}` : "Wer fährt mit?"}>
-            <div className="grid grid-cols-2 gap-3">
-              <input required aria-label="Vorname" placeholder="Vorname" className={inputClass} value={person.firstName} onChange={(e) => update(index, { firstName: e.target.value })} />
-              <input required aria-label="Nachname" placeholder="Nachname" className={inputClass} value={person.lastName} onChange={(e) => update(index, { lastName: e.target.value })} />
-            </div>
-            <div className="mt-4">
-              <PlanChoice name={`plan-${index}`} allIn={person.allIn} blocked={person.allIn ? null : blocked} onChange={(allIn) => update(index, { allIn })} />
-            </div>
-            {!person.allIn && <div className="mt-4 space-y-2">
-              {TRAINS.map((train) => {
-                const checked = person.trains.includes(train.id);
-                return (
-                  <TrainCheckbox
-                    key={train.id}
-                    train={train}
-                    price={train.price}
-                    checked={checked}
-                    disabled={!checked && !available(index, train.id)}
-                    note={seatNote(state, train, wantedByOthers(index, train.id))}
-                    onChange={() =>
-                      update(index, { trains: checked ? person.trains.filter((id) => id !== train.id) : [...person.trains, train.id] })
-                    }
-                  />
-                );
-              })}
-            </div>}
-            {!person.allIn && !blocked && priceFor(person.trains, false, state) >= PRICE_ALL_IN && (
-              <div className="mt-3 rounded-lg border border-teal-700 px-3 py-3 text-sm text-gray-200">
-                Für {euro(PRICE_ALL_IN)} bekommst du alle fünf Züge.
-                <button type="button" className={`${smallClass} mt-2 block`} onClick={() => update(index, { allIn: true })}>All-Inclusive nehmen</button>
-              </div>
-            )}
-            <div>
-              {people.length > 1 && (
-                <button type="button" className={`${compactDangerButtonClass} mt-3`} onClick={() => setPeople((prev) => prev.filter((_, i) => i !== index))}>
-                  Person entfernen
-                </button>
-              )}
-            </div>
-          </Card>
-        );
-      })}
+      <Card>
+        <div className="flex items-baseline justify-between gap-4">
+          <h3 className="text-lg font-semibold text-gray-100">⭐ Flat-Band</h3>
+          <span className="text-lg font-bold text-gray-100 tabular-nums">{euro(PRICE_ALL_IN)}</span>
+        </div>
+        <p className="mt-1 text-sm text-gray-400">
+          Alle fünf Züge statt {euro(PRICE_ALL_SINGLE)} mit Tagesbändern, ohne Busfahrt. Das Band kommt per Post, deshalb nur bis {UNTIL}.
+          Tagesbänder gibt es nur direkt am Wagen. Mitfahren ab 18.
+        </p>
+      </Card>
+
+      {people.map((person, index) => (
+        <Card key={index} title={people.length > 1 ? `Person ${index + 1}` : "Wer fährt mit?"}>
+          <NameFields value={person} onChange={(name) => update(index, name)} />
+          {people.length > 1 && (
+            <button type="button" className={`${compactDangerButtonClass} mt-3`} onClick={() => setPeople((prev) => prev.filter((_, i) => i !== index))}>
+              Person entfernen
+            </button>
+          )}
+        </Card>
+      ))}
 
       <button type="button" className={`${smallClass} w-full`} disabled={people.length >= MAX_PEOPLE} onClick={() => setPeople((prev) => [...prev, emptyPerson()])}>
         Noch eine Person mitzahlen
       </button>
 
-      {people.some((p) => p.allIn) && (
-        <Card title={people.filter((p) => p.allIn).length > 1 ? "Wohin sollen die Bänder?" : "Wohin soll das Band?"}>
-          <AddressFields value={address} onChange={setAddress} />
-        </Card>
-      )}
+      <Card title={people.length > 1 ? "Wohin sollen die Bänder?" : "Wohin soll das Band?"}>
+        <AddressFields value={address} onChange={setAddress} />
+      </Card>
 
       <Card>
         <label className="block text-sm text-gray-300 mb-1" htmlFor="email">E-Mail</label>
@@ -172,14 +108,15 @@ export function SignupPage({ children }) {
 
       <div className="space-y-2 rounded-lg border border-amber-800 bg-amber-950/40 p-4 text-sm text-amber-200">
         <p>
-          Das Geld wird nur bis {REFUND_DAYS_BEFORE} Tage vor dem ersten Zug zurückerstattet, also bis {REFUND_DATE}. Das gilt für alle
-          Züge. Danach ist eine Rückerstattung nicht mehr möglich. Schreib uns dafür über das Kontaktformular auf der Startseite.
+          Das Geld wird nur bis {REFUND_DAYS_BEFORE} Tage vor dem ersten Zug zurückerstattet, also bis {REFUND_DATE}. Danach ist eine
+          Rückerstattung nicht mehr möglich. Schreib uns dafür über das Kontaktformular auf der Startseite.
         </p>
-        <p>Weitergeben kannst du deinen Platz bis {CHANGE_DAYS_BEFORE} Tage vorher, einzelne Züge auch tauschen.</p>
+        <p>Weitergeben kannst du das Flat-Band bis {CHANGE_DAYS_BEFORE} Tage vor dem ersten Zug.</p>
         <p>
           Bezahlt wird nach der Anmeldung per PayPal oder Überweisung. Fest dabei bist du erst, wenn deine Zahlung bei uns
           angekommen und bestätigt ist.
         </p>
+        <p>Alle angemeldeten Personen sind mindestens 18 Jahre alt und haben am Zugtag ihren Ausweis dabei.</p>
         <label className="flex items-center gap-3 pt-1 font-medium">
           <input required type="checkbox" className="h-5 w-5 shrink-0 accent-teal-500" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} />
           Ich habe das gelesen und bin einverstanden.
@@ -187,14 +124,14 @@ export function SignupPage({ children }) {
       </div>
 
       <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-gray-900 border-t border-gray-800 space-y-2">
-        <ErrorText>{error}</ErrorText>
+        <ErrorText>{error || blocked}</ErrorText>
         {!ready && <p className="text-sm text-amber-300">{NOT_READY}</p>}
         <div className="flex items-center gap-4">
           <p className="text-gray-400 text-sm">
             Gesamt
-            <span className="block text-2xl font-bold text-gray-100 tabular-nums">{euro(total)}</span>
+            <span className="block text-2xl font-bold text-gray-100 tabular-nums">{euro(people.length * PRICE_ALL_IN)}</span>
           </p>
-          <button type="submit" disabled={total === 0 || !ready} className={primaryClass}>Anmelden</button>
+          <button type="submit" disabled={Boolean(blocked) || !ready} className={primaryClass}>Anmelden</button>
         </div>
       </div>
     </form>
@@ -212,13 +149,13 @@ function NotFound() {
 }
 
 function ItemList({ items }) {
-  // Offene Züge, die zum All-Inclusive-Paket gehören, stehen nicht noch einmal einzeln da.
+  // Offene Züge, die zum Flat-Band gehören, stehen nicht noch einmal einzeln da.
   const listed = items.filter(({ person, trainId }) => !trainId || !person.trains[trainId].pack);
   return (
     <ul className="space-y-1.5">
       {listed.map(({ person, trainId }) => (
         <li key={person.id + trainId} className="flex items-center gap-2 text-gray-300">
-          {trainId ? <><Band id={trainId} /> {trainById(trainId).name}{person.trains[trainId].swapFrom && ` statt ${trainById(person.trains[trainId].swapFrom).name}`}</> : "All-Inclusive, alle fünf Züge"}
+          {trainId ? <><Band id={trainId} /> {trainById(trainId).name}{person.trains[trainId].swapFrom && ` statt ${trainById(person.trains[trainId].swapFrom).name}`}</> : "Flat-Band, alle fünf Züge"}
           <span className="text-gray-500">{fullName(person)}</span>
         </li>
       ))}
@@ -275,7 +212,7 @@ export function PaymentPage() {
 
   const payments = openPayments(booking);
   const manageLink = (
-    <Link to={`${base}/meine/${token}`} className={`${smallClass} block text-center mt-4`}>Meine Züge ansehen und ändern</Link>
+    <Link to={`${base}/meine/${token}`} className={`${smallClass} block text-center mt-4`}>Meine Anmeldung ansehen</Link>
   );
 
   if (payments.length === 0) {
@@ -291,7 +228,7 @@ export function PaymentPage() {
         </ul>
         {booking.persons.some((p) => p.allIn) && (
           <p className="mt-3 text-sm text-gray-300">
-            All-Inclusive: Das Band kommt per Post an {booking.address.street}, {booking.address.zip} {booking.address.city}. Es gilt für alle fünf Züge, bitte jedes Mal mitnehmen.
+            Das Flat-Band kommt per Post an {booking.address.street}, {booking.address.zip} {booking.address.city}. Es gilt für alle fünf Züge, bitte jedes Mal mitnehmen.
           </p>
         )}
         {booking.persons.some((p) => !p.allIn) && <p className="mt-3 text-sm text-gray-400">Einzelne Züge: Am Zugtag reicht der Name, dann gibt es das Band.</p>}
@@ -346,7 +283,7 @@ function PaidTrain({ person, train, report }) {
           <div className="flex flex-wrap gap-2">
             {targets.map((t) => (
               <button key={t.id} type="button" className={`${smallClass} inline-flex items-center gap-2`} onClick={() => report(run("swapTrain", person.id, train.id, t.id), `${train.name} gegen ${t.name} getauscht.`, t.id)}>
-                <Band id={t.id} /> {t.name}{trainPrice(t.id, state) > entry.price && `, ${euro(trainPrice(t.id, state) - entry.price)} mehr`}
+                <Band id={t.id} /> {t.name}{trainPrice(t.id) > entry.price && `, ${euro(trainPrice(t.id) - entry.price)} mehr`}
               </button>
             ))}
           </div>
@@ -378,7 +315,7 @@ function AllInStatus({ state, booking, person, onUpgrade, onPassOn, onCancel }) 
     const { address: to } = booking;
     return (
       <div className="mb-3 rounded-lg border border-emerald-900 bg-emerald-950/30 px-3 py-3">
-        <p className="text-gray-100">All-Inclusive</p>
+        <p className="text-gray-100">Flat-Band</p>
         <p className="text-sm text-gray-400">
           {person.allIn.sent ? "Band ist unterwegs oder schon da." : `Band kommt per Post an ${to.street}, ${to.zip} ${to.city}.`} Es gilt für alle fünf Züge.
         </p>
@@ -394,9 +331,9 @@ function AllInStatus({ state, booking, person, onUpgrade, onPassOn, onCancel }) 
               onPassOn(name);
             }}
           >
-            <p className="text-sm text-gray-400">All-Inclusive geht nur ganz auf jemand anderen über. Das Band gibst du selbst weiter.</p>
+            <p className="text-sm text-gray-400">Das Flat-Band geht nur ganz auf jemand anderen über. Das Band gibst du selbst weiter.</p>
             <NameFields value={name} onChange={setName} />
-            <button type="submit" className={smallClass}>All-Inclusive weitergeben</button>
+            <button type="submit" className={smallClass}>Flat-Band weitergeben</button>
           </form>
         )}
       </div>
@@ -405,7 +342,7 @@ function AllInStatus({ state, booking, person, onUpgrade, onPassOn, onCancel }) 
   if (person.allIn) {
     return (
       <div className={box}>
-        <span className="flex-1 text-gray-100">All-Inclusive<span className="block text-sm text-amber-300">noch {euro(personDue(person))} zu zahlen</span></span>
+        <span className="flex-1 text-gray-100">Flat-Band<span className="block text-sm text-amber-300">noch {euro(personDue(person))} zu zahlen</span></span>
         <button type="button" className={smallClass} onClick={onCancel}>Entfernen</button>
       </div>
     );
@@ -421,7 +358,7 @@ function AllInStatus({ state, booking, person, onUpgrade, onPassOn, onCancel }) 
     >
       <div className="flex items-center gap-3">
         <span className="flex-1 text-gray-100">
-          {person.paid >= PRICE_ALL_IN ? "All-Inclusive ohne Aufpreis" : `All-Inclusive für ${euro(PRICE_ALL_IN - person.paid)}${person.paid > 0 ? " Aufpreis" : ""}`}
+          {person.paid >= PRICE_ALL_IN ? "Flat-Band ohne Aufpreis" : `Flat-Band für ${euro(PRICE_ALL_IN - person.paid)}${person.paid > 0 ? " Aufpreis" : ""}`}
           <span className="block text-sm text-gray-400">Alle fünf Züge, nur bis {UNTIL}</span>
         </span>
         {!open && <button type="button" className={smallClass} onClick={() => setOpen(true)}>Wechseln</button>}
@@ -430,7 +367,7 @@ function AllInStatus({ state, booking, person, onUpgrade, onPassOn, onCancel }) 
         <div className="mt-3 space-y-2">
           <p className="text-sm text-gray-400">Wohin soll das Band?</p>
           <AddressFields value={address} onChange={setAddress} />
-          <button type="submit" className={smallClass}>Zu All-Inclusive wechseln</button>
+          <button type="submit" className={smallClass}>Zum Flat-Band wechseln</button>
         </div>
       )}
     </form>
@@ -440,22 +377,10 @@ function AllInStatus({ state, booking, person, onUpgrade, onPassOn, onCancel }) 
 export function ManagePage() {
   const { state, run, base, token, title } = useFasching();
   const navigate = useNavigate();
-  const [picked, setPicked] = useState([]); // "personId|trainId"
   const [message, setMessage] = useState(null);
   const booking = state.bookings[0];
   if (!booking) return <NotFound />;
-
-  const additions = picked
-    .map((key) => key.split("|"))
-    .map(([personId, trainId]) => ({ personId, trainId }))
-    .filter(({ personId, trainId }) => booking.persons.some((p) => p.id === personId && !p.trains[trainId]));
-  const previewDue = booking.persons.reduce((sum, p) => {
-    const trains = { ...p.trains };
-    for (const a of additions) if (a.personId === p.id) trains[a.trainId] = { state: "open", price: trainPrice(a.trainId, state) };
-    return sum + personDue({ ...p, trains });
-  }, 0);
-  const announced = openPayments(booking).reduce((sum, p) => sum + p.amount, 0);
-  const hasNew = additions.length > 0;
+  const due = openPayments(booking).reduce((sum, p) => sum + p.amount, 0);
 
   async function report(pending, success, swappedTo) {
     const { error, state: next } = await pending;
@@ -463,13 +388,6 @@ export function ManagePage() {
     if (unpaidSwap) return navigate(`${base}/zahlung/${token}`);
     setMessage(error ? { error } : { success });
   }
-  async function checkout() {
-    const { error } = await run("addTrains", additions);
-    if (error) return setMessage({ error });
-    setPicked([]);
-    navigate(`${base}/zahlung/${token}`);
-  }
-
   async function upgrade(personId, address) {
     const { error } = await run("upgradeToAllIn", personId, address);
     if (error) return setMessage({ error });
@@ -479,7 +397,7 @@ export function ManagePage() {
   return (
     <div className="space-y-4">
       <div>
-        <h1 className="text-2xl font-bold text-gray-100">Meine Züge</h1>
+        <h1 className="text-2xl font-bold text-gray-100">Meine Anmeldung</h1>
         <p className="mt-1 text-gray-400">{title}, Anmeldung {booking.code}</p>
       </div>
       {message?.success && <p role="status" className="rounded-lg border border-emerald-800 bg-emerald-950/40 px-3 py-2 text-emerald-200">{message.success}</p>}
@@ -490,48 +408,32 @@ export function ManagePage() {
           <AllInStatus
             {...{ state, booking, person }}
             onUpgrade={(address) => upgrade(person.id, address)}
-            onPassOn={(name) => report(run("passOnAllIn", person.id, name), `All-Inclusive an ${name.firstName} weitergegeben.`)}
-            onCancel={() => report(run("cancelAllIn", person.id), "All-Inclusive entfernt.")} />
-          <ul className="space-y-2">
-            {TRAINS.map((train) => {
+            onPassOn={(name) => report(run("passOnAllIn", person.id, name), `Flat-Band an ${name.firstName} weitergegeben.`)}
+            onCancel={() => report(run("cancelAllIn", person.id), "Flat-Band entfernt.")} />
+          {/* Einzelne Züge hat nur, wer sie früher gebucht oder am Wagen gekauft hat. */}
+          {!person.allIn && <ul className="space-y-2">
+            {TRAINS.filter((t) => person.trains[t.id]).map((train) => {
               const entry = person.trains[train.id];
-              if (entry?.state === "paid") return <PaidTrain key={train.id + (entry.swapTo || "")} {...{ person, train, report }} />;
-              if (entry) {
-                return (
-                  <li key={train.id} className="flex items-center gap-3 rounded-lg border border-amber-900 bg-amber-950/20 px-3 py-3">
-                    <Band id={train.id} />
-                    <span className="flex-1 text-gray-100">{train.name}<span className="block text-sm text-amber-300">{entry.swapFrom ? `Tausch gegen ${trainById(entry.swapFrom).name}, ` : ""}noch nicht bezahlt</span></span>
-                    {!entry.pack && <button type="button" className={smallClass} onClick={() => report(run("removeOpenTrain", person.id, train.id), `${train.name} entfernt.`)}>Entfernen</button>}
-                  </li>
-                );
-              }
-              const key = `${person.id}|${train.id}`;
-              const checked = picked.includes(key);
-              const others = additions.filter((a) => a.trainId === train.id && a.personId !== person.id).length;
+              if (entry.state === "paid") return <PaidTrain key={train.id + (entry.swapTo || "")} {...{ person, train, report }} />;
               return (
-                <li key={train.id}>
-                  <TrainCheckbox
-                    train={train}
-                    price={train.price}
-                    checked={checked}
-                    disabled={!checked && (!onlineOpen(train.id, state) || seatsLeft(state, train.id) - others < 1)}
-                    note={seatNote(state, train, others)}
-                    onChange={() => setPicked((prev) => (checked ? prev.filter((k) => k !== key) : [...prev, key]))}
-                  />
+                <li key={train.id} className="flex items-center gap-3 rounded-lg border border-amber-900 bg-amber-950/20 px-3 py-3">
+                  <Band id={train.id} />
+                  <span className="flex-1 text-gray-100">{train.name}<span className="block text-sm text-amber-300">{entry.swapFrom ? `Tausch gegen ${trainById(entry.swapFrom).name}, ` : ""}noch nicht bezahlt</span></span>
+                  <button type="button" className={smallClass} onClick={() => report(run("removeOpenTrain", person.id, train.id), `${train.name} entfernt.`)}>Entfernen</button>
                 </li>
               );
             })}
-          </ul>
+          </ul>}
         </Card>
       ))}
 
-      {(hasNew || announced > 0) && (
+      {due > 0 && (
         <div className="sticky bottom-0 -mx-4 px-4 py-3 bg-gray-900 border-t border-gray-800 flex items-center gap-4">
           <p className="text-gray-400 text-sm whitespace-nowrap">
-            {hasNew ? "Neu zu zahlen" : "Noch offen"}
-            <span className="block text-2xl font-bold text-gray-100 tabular-nums">{euro(hasNew ? previewDue - announced : announced)}</span>
+            Noch offen
+            <span className="block text-2xl font-bold text-gray-100 tabular-nums">{euro(due)}</span>
           </p>
-          <button type="button" className={primaryClass} onClick={hasNew ? checkout : () => navigate(`${base}/zahlung/${token}`)}>{hasNew ? "Dazubuchen" : "Jetzt bezahlen"}</button>
+          <button type="button" className={primaryClass} onClick={() => navigate(`${base}/zahlung/${token}`)}>Jetzt bezahlen</button>
         </div>
       )}
     </div>

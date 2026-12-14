@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { ALL_IN_BAND, bandFor, fullName, ON_SITE_EXTRA, openPayments, seatsLeft, trainById, trainPrice, TRAINS } from "./logic.js";
+import { ALL_IN_BAND, bandFor, fullName, openPayments, seatsLeft, trainById, trainPrice, TRAINS } from "./logic.js";
 import { useFasching, useStore } from "./store.jsx";
 import { AdultCheck, Band, Card, ErrorText, euro, formatDate, inputClass, smallClass } from "./ui.jsx";
 
@@ -14,7 +14,7 @@ function ListRow({ booking, person, entry, trainId, helper, setError }) {
   // Nur die Zahlung abhaken, zu der dieser Zug gehört.
   const payment = entry.state === "open" ? openPayments(booking).find((p) => p.no === entry.pay) : null;
   const band = bandFor(trainId, person);
-  const hasBand = Boolean(person.allIn?.sent); // All-Inclusive, Band kam per Post
+  const hasBand = Boolean(person.allIn?.sent); // Flat-Band, Band kam per Post
   const act = async (...args) => {
     setError((await run(...args)).error || "");
     setAsking(false);
@@ -29,7 +29,7 @@ function ListRow({ booking, person, entry, trainId, helper, setError }) {
           </span>
           {entry.state === "paid" && (
             <span className="mt-1 flex items-center gap-2 text-sm text-gray-200">
-              <Band color={band.color} /> {band.band}{person.allIn && ", All-Inclusive"}{hasBand && !entry.band && ", hat Band schon"}
+              <Band color={band.color} /> {band.band}{person.allIn && ", Flat-Band"}{hasBand && !entry.band && ", hat Band schon"}
             </span>
           )}
         </span>
@@ -61,7 +61,7 @@ function ListRow({ booking, person, entry, trainId, helper, setError }) {
 }
 
 function AddLatecomer({ trainId, helper, setError, onAdded }) {
-  const { state, run } = useFasching();
+  const { run } = useFasching();
   const [name, setName] = useState({ firstName: "", lastName: "" });
   const [paid, setPaid] = useState(false);
   const [adult, setAdult] = useState(false);
@@ -69,12 +69,11 @@ function AddLatecomer({ trainId, helper, setError, onAdded }) {
     e.preventDefault();
     const { token, error } = await run("createBooking", { email: "", people: [{ ...name, trains: [trainId] }] }, helper);
     if (error) return setError(error);
-    if (paid) await run("confirmPayment", token, { by: helper, text: "auf dem Handy gesehen" });
+    if (paid) await run("confirmPayment", token, { by: helper, text: "bar am Wagen bezahlt" });
     setError("");
     onAdded();
   }
-  const price = trainPrice(trainId, state);
-  const onSite = price > trainById(trainId).price;
+  const price = trainPrice(trainId);
   return (
     <form onSubmit={submit} className="mt-3 rounded-lg border border-gray-700 p-3 space-y-3">
       <div className="grid grid-cols-2 gap-2">
@@ -83,10 +82,10 @@ function AddLatecomer({ trainId, helper, setError, onAdded }) {
       </div>
       <label className="flex items-center gap-2 text-gray-300">
         <input type="checkbox" className="h-5 w-5 accent-teal-500" checked={paid} onChange={(e) => setPaid(e.target.checked)} />
-        {euro(price)} sind schon angekommen
+        {euro(price)} bar bekommen
       </label>
       <p className="text-sm text-gray-300">
-        Kostet {euro(price)}{onSite && `, davon ${euro(ON_SITE_EXTRA)} Aufschlag, weil online schon zu ist`}. Nur per Handy zahlen lassen, kein Bargeld.
+        Das Tagesband kostet {euro(price)}, nur gegen Barzahlung.
       </p>
       <AdultCheck checked={adult} onChange={setAdult}>Ist mindestens 18, Ausweis gesehen</AdultCheck>
       <button type="submit" className={smallClass}>Auf die Liste setzen</button>
@@ -155,7 +154,7 @@ export function ListPage() {
         </p>
         <ul className="mt-2 space-y-1 text-sm text-gray-200 tabular-nums">
           <li className="flex items-center gap-2"><Band id={trainId} /> {rows.filter((r) => !r.person.allIn).length} × {train.band}, Band hier ausgeben</li>
-          <li className="flex items-center gap-2"><Band color={ALL_IN_BAND.color} /> {rows.filter((r) => r.person.allIn).length} × {ALL_IN_BAND.band}, All-Inclusive{unsent > 0 && `, ${unsent} noch nicht verschickt`}</li>
+          <li className="flex items-center gap-2"><Band color={ALL_IN_BAND.color} /> {rows.filter((r) => r.person.allIn).length} × {ALL_IN_BAND.band}, Flat-Band{unsent > 0 && `, ${unsent} noch nicht verschickt`}</li>
         </ul>
         <p className="mt-3 text-gray-200 tabular-nums">
           <strong className="text-3xl">{groups.da.length}</strong> von {rows.length} da
@@ -179,7 +178,7 @@ export function ListPage() {
         </ul>
         {visible.length === 0 && <p className="py-4 text-gray-500">Niemand gefunden.</p>}
         <button type="button" className={`${smallClass} w-full mt-3`} disabled={!adding && seatsLeft(state, trainId) === 0} onClick={() => setAdding(!adding)}>
-          {adding ? "Abbrechen" : seatsLeft(state, trainId) === 0 ? "Keine Plätze mehr frei" : "Nachzügler eintragen"}
+          {adding ? "Abbrechen" : seatsLeft(state, trainId) === 0 ? "Keine Plätze mehr frei" : "Tagesband verkaufen"}
         </button>
         {adding && <AddLatecomer {...{ trainId, helper: helper.trim() || "Helfer", setError }} onAdded={() => setAdding(false)} />}
       </Card>

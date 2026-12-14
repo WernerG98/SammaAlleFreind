@@ -287,10 +287,10 @@ const trainLabel = (train) => `${train.name} (${new Date(`${train.date}T00:00:00
 
 function faschingPersonalLink(url) {
   return `
-    <p>${mailButton(escapeHtml(url), "Meine Züge ansehen und ändern", "#0d9488")}</p>
+    <p>${mailButton(escapeHtml(url), "Meine Anmeldung ansehen", "#0d9488")}</p>
     <p style="font-size: 13px; color: #555;">
-      Der Link gilt nur für deine Anmeldung, also bitte nicht weiterschicken. Du kannst dort Züge dazunehmen,
-      tauschen oder weitergeben.
+      Der Link gilt nur für deine Anmeldung, also bitte nicht weiterschicken. Du siehst dort, ob deine
+      Zahlung da ist, und kannst dein Band auf jemand anderen übertragen.
     </p>`;
 }
 
@@ -306,7 +306,7 @@ export function buildFaschingLinkHtml({ event, booking, url }) {
 function faschingPersonLine(person) {
   const name = `<strong>${escapeHtml(`${person.firstName} ${person.lastName}`)}</strong>`;
   const note = (state) => (state === "paid" ? "bezahlt" : "noch nicht bezahlt");
-  if (person.allIn) return `<li>${name}: All-Inclusive, alle fünf Züge, ${note(person.allIn.state)}</li>`;
+  if (person.allIn) return `<li>${name}: Flat-Band, alle fünf Züge, ${note(person.allIn.state)}</li>`;
   const trains = TRAINS.filter((t) => person.trains[t.id]).map((t) => `<li>${trainLabel(t)}, ${note(person.trains[t.id].state)}</li>`);
   return `<li>${name}${trains.length ? `<ul>${trains.join("")}</ul>` : ": alle Plätze weitergegeben"}</li>`;
 }
@@ -347,7 +347,7 @@ export function buildFaschingHtml({ event, booking, title, text, url, today }) {
     <p><strong>Deine Anmeldung ${booking.code}</strong></p>
     <ul>${booking.persons.map(faschingPersonLine).join("")}</ul>
     ${openPayments(booking).map((payment) => faschingPaymentBlock(event, booking, payment, today)).join("")}
-    ${unsent ? `<p>Das Band für All-Inclusive schicken wir nach der Zahlung per Post an ${escapeHtml(`${street}, ${zip} ${city}`)}. Es gilt für alle fünf Züge, bitte jedes Mal mitnehmen. Stimmt die Adresse nicht? Dann antworte einfach auf diese Mail.</p>` : ""}
+    ${unsent ? `<p>Das Flat-Band schicken wir nach der Zahlung per Post an ${escapeHtml(`${street}, ${zip} ${city}`)}. Es gilt für alle fünf Züge, bitte jedes Mal mitnehmen. Stimmt die Adresse nicht? Dann antworte einfach auf diese Mail.</p>` : ""}
     ${single ? "<p>Für einzelne Züge bekommst du das Band am Zugtag. Es reicht dein Name, und nimm bitte den Ausweis mit.</p>" : ""}
     ${faschingPersonalLink(url)}
   `);

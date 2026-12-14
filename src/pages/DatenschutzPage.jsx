@@ -47,7 +47,7 @@ export default function DatenschutzPage() {
           Maßnahmen (Art. 6 Abs. 1 lit. b DSGVO).
         </p>
         <p className="mt-2">
-          Bekommst du für eine Veranstaltung etwas per Post (zum Beispiel das Band für All-Inclusive beim Fasching),
+          Bekommst du für eine Veranstaltung etwas per Post (zum Beispiel das Flat-Band beim Fasching),
           speichern wir dafür auch deine Anschrift. Meldest du andere Personen mit an oder gibst du einen Platz
           weiter, speichern wir auch deren Vor- und Nachnamen.
         </p>

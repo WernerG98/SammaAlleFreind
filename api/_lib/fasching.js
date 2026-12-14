@@ -97,11 +97,12 @@ async function runGuest(event, { action, args, token }) {
     if (!event.isOpen) throw new RuleError("Die Anmeldung ist geschlossen.");
     mustBePayable(event);
     const [{ email, people, accepted, address, newsletter }] = args;
+    if (!people.every((p) => p.allIn)) throw new RuleError("Online gibt es nur das Flat-Band. Tagesbänder bekommst du direkt am Wagen. Bitte lade die Seite neu.");
     const result = await change(event.id, (state) => createBooking(state, { email, people, accepted, address, newsletter }));
     const text = `wir haben deine Anmeldung für ${name} erhalten. Fest dabei bist du, sobald deine Zahlung bei uns angekommen ist. Dann bekommst du noch eine Mail.`;
     return { ...result, state: await notify(event, result, "Anmeldung", "Deine Anmeldung ist da", text) };
   }
-  if (["addTrains", "upgradeToAllIn"].includes(action)) mustBePayable(event);
+  if (action === "upgradeToAllIn") mustBePayable(event);
   let firstName;
   const result = await change(event.id, (state) => {
     firstName = state.bookings.find((b) => b.token === token)?.persons[0].firstName;
@@ -190,7 +191,7 @@ async function runAdmin(event, { action, args }) {
   return result;
 }
 
-/** Empfänger der Rundmail. trainId: nur wer dort dabei ist, "allin": nur All-Inclusive, leer: alle. */
+/** Empfänger der Rundmail. trainId: nur wer dort dabei ist, "allin": nur Flat-Band, leer: alle. */
 export function faschingRecipients(event, { target, trainId }) {
   return event.fasching.data.bookings.filter((b) => b.email).flatMap((booking) => {
     const open = new Set(openItems(booking).map((i) => i.person));
@@ -199,7 +200,7 @@ export function faschingRecipients(event, { target, trainId }) {
       const trains = TRAINS.filter((t) => person.trains[t.id]?.state === (target === "paid" ? "paid" : "open"));
       if (target === "paid" ? !trains.length : !open.has(person)) return [];
       if (trainId && trainId !== "allin" && !trains.some((t) => t.id === trainId)) return [];
-      return [`${fullName(person)} (${person.allIn ? "All-Inclusive" : trains.map((t) => t.name).join(", ")})`];
+      return [`${fullName(person)} (${person.allIn ? "Flat-Band" : trains.map((t) => t.name).join(", ")})`];
     });
     if (!names.length) return [];
     const amount = target === "paid" ? booking.persons.reduce((sum, p) => sum + p.paid, 0) : bookingDue(booking);

@@ -30,7 +30,7 @@ function useAction() {
 function exportBookings(filename, rows) {
   downloadCsv(
     filename,
-    ["Nr.", "Vorname", "Name", "E-Mail", "All-Inclusive", ...TRAINS.map((t) => t.name), "Bezahlt €", "Offen €", "Straße", "PLZ", "Ort", "Band verschickt", "Newsletter", "Angemeldet am"],
+    ["Nr.", "Vorname", "Name", "E-Mail", "Flat-Band", ...TRAINS.map((t) => t.name), "Bezahlt €", "Offen €", "Straße", "PLZ", "Ort", "Band verschickt", "Newsletter", "Angemeldet am"],
     rows.map(({ booking, person }) => [
       booking.code,
       person.firstName,
@@ -54,7 +54,7 @@ function PersonLine({ person }) {
     <li>
       <p className="font-semibold break-words">{fullName(person)}</p>
       <div className="mt-1 flex flex-wrap gap-1.5 text-xs">
-        {person.allIn && <span className={`rounded border px-2 py-1 font-semibold ${person.allIn.state === "paid" ? "border-gray-600 text-white" : "border-red-900 text-red-300"}`}>All-Inclusive{person.allIn.state === "open" && ", offen"}</span>}
+        {person.allIn && <span className={`rounded border px-2 py-1 font-semibold ${person.allIn.state === "paid" ? "border-gray-600 text-white" : "border-red-900 text-red-300"}`}>Flat-Band{person.allIn.state === "open" && ", offen"}</span>}
         {!person.allIn && trains.map((t) => {
           const open = person.trains[t.id].state === "open";
           return (
@@ -108,7 +108,7 @@ function BookingCard({ booking, act, onRemove }) {
         {booking.mailFailed && <p className="font-semibold text-red-300">Die letzte Mail ging nicht raus.</p>}
       </div>
       <div className="mt-3 flex flex-wrap gap-2">
-        <Link to={`${base}/meine/${booking.token}`} className={compactButtonClass}>Züge ändern</Link>
+        <Link to={`${base}/meine/${booking.token}`} className={compactButtonClass}>Anmeldung öffnen</Link>
         {booking.email && <button type="button" className={compactButtonClass} onClick={() => act("Mail verschickt.", "resendMail", booking.token)}>Mail nochmal schicken</button>}
         <button type="button" className={`${compactDangerButtonClass} ml-auto`} onClick={() => onRemove(booking)}>Entfernen</button>
       </div>
@@ -140,7 +140,7 @@ export function RegistrationsTab() {
   const chips = [
     ["", `Alle (${persons.length})`],
     ...TRAINS.map((t) => [t.id, `${t.name} (${seatsTaken(state, t.id)}${state.seats[t.id] === null ? "" : `/${state.seats[t.id]}`})`]),
-    ["allin", `All-Inclusive (${persons.filter((p) => p.allIn).length})`],
+    ["allin", `Flat-Band (${persons.filter((p) => p.allIn).length})`],
   ];
 
   return (
@@ -175,7 +175,7 @@ export function RegistrationsTab() {
       </ul>
       {visible.length === 0 && <p className="py-4 text-gray-400">{state.bookings.length ? "Keine Anmeldungen in dieser Auswahl." : "Noch keine Anmeldungen."}</p>}
 
-      <BulkEmailForm eventId={eventId} eventTitle={title} groups={[...TRAINS.map((t) => [t.id, t.name]), ["allin", "All-Inclusive"]]} />
+      <BulkEmailForm eventId={eventId} eventTitle={title} groups={[...TRAINS.map((t) => [t.id, t.name]), ["allin", "Flat-Band"]]} />
 
       <ConfirmDialog
         open={Boolean(toRemove)}
@@ -201,7 +201,7 @@ export function RegistrationsTab() {
   );
 }
 
-/** Alle mit All-Inclusive samt Adresse: wem das Band noch geschickt werden muss und wer es schon hat. */
+/** Alle mit Flat-Band samt Adresse: wem das Band noch geschickt werden muss und wer es schon hat. */
 export function AllInTab() {
   const { state } = useFasching();
   const act = useAction();
@@ -308,7 +308,7 @@ export function OverviewTab() {
             <thead>
               <tr className="text-gray-400">
                 <th scope="col" className="px-4 py-2 text-left font-medium">Zug</th>
-                {["Dabei", "Bezahlt", "Offen", "All-Incl."].map((h) => <th key={h} scope="col" className="px-2 py-2 font-medium">{h}</th>)}
+                {["Dabei", "Bezahlt", "Offen", "Flat"].map((h) => <th key={h} scope="col" className="px-2 py-2 font-medium">{h}</th>)}
               </tr>
             </thead>
             <tbody className="divide-y divide-gray-800">
@@ -343,7 +343,7 @@ export function OverviewTab() {
               <tbody className="divide-y divide-gray-800">
                 {rows.map(({ booking, person }) => (
                   <tr key={person.id}>
-                    <th scope="row" className="px-4 py-2 text-left font-normal text-gray-100">{fullName(person)}<span className="block text-xs text-gray-500">{booking.code}{person.allIn && " · All-Inclusive"}</span></th>
+                    <th scope="row" className="px-4 py-2 text-left font-normal text-gray-100">{fullName(person)}<span className="block text-xs text-gray-500">{booking.code}{person.allIn && " · Flat-Band"}</span></th>
                     {TRAINS.map((t) => {
                       const e = person.trains[t.id];
                       return <td key={t.id} className={`px-1 text-center ${!e ? "text-gray-700" : e.state === "open" ? "text-red-300" : "text-emerald-300"}`}>{!e ? "–" : e.band ? "da" : e.state === "paid" ? "ja" : "offen"}</td>;

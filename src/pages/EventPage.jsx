@@ -257,7 +257,7 @@ export default function EventPage() {
         )}
         <p className="mt-1 text-sm text-gray-400">
           {event.pricePerPerson
-            ? `${event.fasching ? "ab " : ""}${Number(event.pricePerPerson).toLocaleString("de-DE", {
+            ? `${Number(event.pricePerPerson).toLocaleString("de-DE", {
                 minimumFractionDigits: 2,
                 maximumFractionDigits: 2,
               })} € pro Person`

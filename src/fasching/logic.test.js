@@ -12,6 +12,18 @@ const book = (state, trains, firstName = "Anna", email = `${firstName}@x.de`) =>
   L.createBooking(state, { accepted: true, email, people: [{ firstName, lastName: "M", trains }] });
 const pay = (state, token) => L.confirmPayment(state, token, { by: "PayPal", text: "bezahlt" });
 const ALL = L.TRAINS.map((t) => t.id);
+/** Derzeit kosten alle Züge gleich viel. Der Aufpreis beim Tauschen muss trotzdem stimmen, dafür kostet Schönau hier 30 €. */
+const testDearer = (name, check) =>
+  test(name, () => {
+    const train = L.trainById("schoenau");
+    const { price } = train;
+    train.price = 30;
+    try {
+      check();
+    } finally {
+      train.price = price;
+    }
+  });
 
 const ADDRESS = { street: "Musterweg 1", zip: "12345", city: "Musterstadt" };
 const bookAllIn = (state, firstName = "Anna") =>
@@ -43,13 +55,12 @@ function createSeed() {
   return L.addTrains(state, eva.token, [{ personId: eva.persons[0].id, trainId: "simbach" }]).state;
 }
 
-test("Preise: Schönau 30 €, alle anderen 25 €, All-Inclusive 100 €", () => {
-  assert.deepEqual(L.TRAINS.map((t) => t.price), [25, 30, 25, 25, 25]);
-  assert.equal(L.PRICE_ALL_SINGLE, 130);
+test("Preise: jeder Zug 25 €, Flat-Band 100 €", () => {
+  assert.deepEqual(L.TRAINS.map((t) => t.price), [25, 25, 25, 25, 25]);
+  assert.equal(L.PRICE_ALL_SINGLE, 125);
+  assert.equal(L.PRICE_ALL_IN, 100);
   assert.equal(L.ALL_IN_UNTIL, "2027-01-17");
   assert.equal(L.REFUND_UNTIL, "2027-01-17");
-  assert.equal(L.priceFor(["triftern", "schoenau"], false, empty()), 55);
-  assert.equal(L.priceFor(ALL, true, empty()), 100);
 });
 
 test("Dazubuchen kostet nur die Differenz, Bezahltes bleibt bezahlt", () => {
@@ -64,10 +75,10 @@ test("Dazubuchen kostet nur die Differenz, Bezahltes bleibt bezahlt", () => {
   const later = L.removeUnpaid(state, "Helfer 1").state;
   assert.deepEqual(Object.keys(later.bookings[0].persons[0].trains), ["triftern", "massing"]);
   ({ state, booking } = L.addTrains(later, booking.token, ["schoenau", "simbach", "arnstorf"].map((trainId) => ({ personId, trainId }))));
-  assert.equal(L.bookingDue(booking), 80);
+  assert.equal(L.bookingDue(booking), 75);
 });
 
-test("All-Inclusive: alle fünf Züge, nach der Zahlung alle bezahlt", () => {
+test("Flat-Band: alle fünf Züge, nach der Zahlung alle bezahlt", () => {
   let { state, booking } = bookAllIn(empty());
   assert.equal(L.bookingDue(booking), 100);
   assert.equal(Object.keys(booking.persons[0].trains).length, 5);
@@ -77,13 +88,13 @@ test("All-Inclusive: alle fünf Züge, nach der Zahlung alle bezahlt", () => {
   assert.ok(Object.values(booking.persons[0].trains).every((t) => t.state === "paid"));
 });
 
-test("Wechsel zu All-Inclusive rechnet Bezahltes an, Abbruch stellt den alten Stand her", () => {
+test("Wechsel zum Flat-Band rechnet Bezahltes an, Abbruch stellt den alten Stand her", () => {
   let { state, booking } = book(empty(), ["triftern", "massing"]);
   ({ state, booking } = pay(state, booking.token));
   const personId = booking.persons[0].id;
   ({ state, booking } = L.upgradeToAllIn(state, booking.token, personId, ADDRESS));
   assert.equal(L.bookingDue(booking), 50);
-  assert.throws(() => L.passOn(state, booking.token, personId, "massing", { firstName: "Max", lastName: "N" }), /All-Inclusive/);
+  assert.throws(() => L.passOn(state, booking.token, personId, "massing", { firstName: "Max", lastName: "N" }), /Flat-Band/);
   for (const back of [L.removeUnpaid(state, "Helfer 1").state, L.cancelAllIn(state, booking.token, personId).state]) {
     const person = back.bookings[0].persons[0];
     assert.equal(person.allIn, null);
@@ -94,22 +105,22 @@ test("Wechsel zu All-Inclusive rechnet Bezahltes an, Abbruch stellt den alten St
   assert.equal(booking.persons[0].paid, 100);
 });
 
-test("Schon 100 € oder mehr bezahlt: Wechsel zu All-Inclusive ist sofort fertig, nichts zurück", () => {
+test("Schon 100 € oder mehr bezahlt: Wechsel zum Flat-Band ist sofort fertig, nichts zurück", () => {
   let { state, booking } = book(empty(), ALL);
   ({ state, booking } = pay(state, booking.token));
   ({ booking } = L.upgradeToAllIn(state, booking.token, booking.persons[0].id, ADDRESS));
   assert.equal(L.bookingDue(booking), 0);
   assert.equal(booking.persons[0].allIn.state, "paid");
-  assert.equal(booking.persons[0].paid, 130);
+  assert.equal(booking.persons[0].paid, 125);
 });
 
-test("Überweisung für All-Inclusive nur bis zum Stichtag", () => {
+test("Überweisung für das Flat-Band nur bis zum Stichtag", () => {
   const { booking } = bookAllIn(empty());
   assert.equal(L.canTransfer(booking, "2027-01-17", 1), true);
   assert.equal(L.canTransfer(booking, "2027-01-18", 1), false);
 });
 
-test("Tausch in den teureren Zug kostet die Differenz, bis dahin gilt der alte", () => {
+testDearer("Tausch in den teureren Zug kostet die Differenz, bis dahin gilt der alte", () => {
   let { state, booking } = book(empty(), ["triftern"]);
   const { token } = booking;
   ({ state } = pay(state, token));
@@ -135,7 +146,7 @@ test("Tausch in den teureren Zug kostet die Differenz, bis dahin gilt der alte",
   assert.equal(L.bookingDue(booking), 20);
 });
 
-test("Geschenkter Zug: auch hier kostet Schönau die Differenz", () => {
+testDearer("Geschenkter Zug: auch hier kostet Schönau die Differenz", () => {
   let { state, booking } = book(empty(), ["triftern"]);
   const { token } = booking;
   ({ state } = pay(state, token));
@@ -146,20 +157,17 @@ test("Geschenkter Zug: auch hier kostet Schönau die Differenz", () => {
   assert.equal(L.bookingDue(L.swapTrain(state, token, max.id, "triftern", "massing").booking), 0);
 });
 
-test("Online geht es bis zum Vorabend um 20 Uhr, danach nur über Helfer und 5 € teurer", () => {
+test("Online geht es bis zum Vorabend um 20 Uhr, danach nur über Helfer zum gleichen Preis", () => {
   const before = empty("2027-01-30");
   const after = setToday(before, "2027-01-30 spät").state;
   const helper = (state, trains) => L.createBooking(state, { accepted: true, email: "", people: [{ firstName: "Spät", lastName: "M", trains }] }, "Helfer 1").booking;
   assert.equal(L.bookingDue(book(before, ["triftern"]).booking), 25);
   for (const state of [after, empty("2027-01-31")]) {
     assert.throws(() => book(state, ["triftern"]), /Vorabend um 20 Uhr/);
-    assert.equal(L.bookingDue(helper(state, ["triftern"])), 30);
-    assert.equal(L.bookingDue(book(state, ["schoenau"]).booking), 30); // Schönau ist erst am 6.2., also normal
+    assert.equal(L.bookingDue(helper(state, ["triftern"])), 25);
+    assert.doesNotThrow(() => book(state, ["schoenau"])); // Schönau ist erst am 6.2.
   }
   assert.throws(() => helper(empty("2027-02-01"), ["triftern"]), /vorbei/);
-  // Vorher gebuchte Plätze behalten ihren Preis
-  const { state } = book(before, ["triftern"]);
-  assert.equal(L.bookingDue(setToday(state, "2027-01-31").state.bookings[0]), 25);
 });
 
 test("Dazunehmen und Tauschen schließen auch am Vorabend, der nächste Zug ist noch offen", () => {
@@ -174,7 +182,7 @@ test("Dazunehmen und Tauschen schließen auch am Vorabend, der nächste Zug ist 
   assert.equal(L.bookingDue(add(late, "simbach").booking), 25);
 });
 
-test("All-Inclusive nicht nach dem Stichtag, bei vollem Zug oder ohne Adresse", () => {
+test("Flat-Band nicht nach dem Stichtag, bei vollem Zug oder ohne Adresse", () => {
   let full = empty();
   for (let i = 0; i < 9; i++) full = book(full, ["arnstorf"], `G${i}`).state;
   assert.throws(() => bookAllIn(full), /Arnstorf ist ausgebucht/);
@@ -195,7 +203,7 @@ test("Einzelnen Zug weitergeben und wieder dazunehmen kostet den vollen Zugpreis
   assert.equal(L.bookingDue(booking), 25);
 });
 
-test("All-Inclusive nur ganz weitergeben, Band wird verschickt", () => {
+test("Flat-Band nur ganz weitergeben, Band wird verschickt", () => {
   let { state, booking } = bookAllIn(empty());
   const { token } = booking;
   assert.equal(L.bandsToSend(state).length, 0); // erst zahlen, dann Band
@@ -274,7 +282,7 @@ const add = (state, token, ...trains) => L.addTrains(state, token, trains.map((t
 const tick = (state, token, no) => L.confirmPayment(state, token, { by: "Helfer 1", no }).state;
 const lines = (state) => L.waitingPayments(state).map(({ payment }) => [payment.code, payment.amount]);
 
-test("Jede Zahlung hat ihre eigene Nummer, auch wenn die vorige noch nicht abgehakt ist", () => {
+testDearer("Jede Zahlung hat ihre eigene Nummer, auch wenn die vorige noch nicht abgehakt ist", () => {
   let { state, booking: { token } } = book(empty(), ["schoenau"]);
   assert.deepEqual(lines(state), [["FA-001", 30]]);
   state = add(state, token, "massing"); // nur das Neue, Schönau wird nicht noch einmal verlangt
@@ -321,7 +329,7 @@ test("Haken lässt sich zurücknehmen, solange danach nichts geändert wurde", (
   assert.throws(() => L.undoPayment(undone, token, { by: "Sepp", no: 1 }), /nicht abgehakt/);
 });
 
-test("Haken zurücknehmen stellt auch einen bezahlten Tausch wieder her", () => {
+testDearer("Haken zurücknehmen stellt auch einen bezahlten Tausch wieder her", () => {
   let { state, booking: { token } } = book(empty(), ["triftern"]);
   state = tick(state, token, 1);
   state = L.swapTrain(state, token, state.bookings[0].persons[0].id, "triftern", "schoenau").state;
@@ -339,7 +347,7 @@ test("Alle Unbezahlten entfernen: Bezahltes bleibt, Betroffene werden gemeldet",
   assert.equal(state.bookings.length, 5);
 });
 
-test("Wechsel zu All-Inclusive, solange die erste Zahlung noch offen ist", () => {
+testDearer("Wechsel zum Flat-Band, solange die erste Zahlung noch offen ist", () => {
   let { state, booking: { token } } = book(empty(), ["schoenau"]);
   state = L.upgradeToAllIn(state, token, state.bookings[0].persons[0].id, ADDRESS).state;
   assert.deepEqual(lines(state), [["FA-001", 30], ["FA-001-2", 70]]);
@@ -353,7 +361,7 @@ test("Wechsel zu All-Inclusive, solange die erste Zahlung noch offen ist", () =>
   }
 });
 
-test("Teurerer Tausch bekommt eine eigene Zahlung über den Aufpreis", () => {
+testDearer("Teurerer Tausch bekommt eine eigene Zahlung über den Aufpreis", () => {
   let { state, booking: { token } } = book(empty(), ["triftern"]);
   state = tick(state, token, 1);
   state = L.swapTrain(state, token, state.bookings[0].persons[0].id, "triftern", "schoenau").state;

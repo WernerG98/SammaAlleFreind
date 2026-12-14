@@ -4,18 +4,18 @@
 
 export const TRAINS = [
   { id: "triftern", name: "Triftern", date: "2027-01-31", price: 25, band: "Blau", color: "#3b82f6" },
-  { id: "schoenau", name: "Schönau", date: "2027-02-06", price: 30, band: "Gelb", color: "#eab308" },
+  { id: "schoenau", name: "Schönau", date: "2027-02-06", price: 25, band: "Gelb", color: "#eab308" },
   { id: "massing", name: "Massing", date: "2027-02-07", price: 25, band: "Rot", color: "#ef4444" },
   { id: "simbach", name: "Simbach", date: "2027-02-08", price: 25, band: "Grün", color: "#22c55e" },
   { id: "arnstorf", name: "Arnstorf", date: "2027-02-09", price: 25, band: "Orange", color: "#f97316" },
 ];
 export const PRICE_ALL_SINGLE = TRAINS.reduce((sum, t) => sum + t.price, 0);
-// Getränke sind bei jedem Zug dabei. All-Inclusive: alle fünf Züge zum Festpreis, nur vorab, weil das Band per Post kommt.
+// Getränke sind bei jedem Zug dabei. Online gibt es nur das Flat-Band: alle fünf Züge zum Festpreis, nur vorab, weil das
+// Band per Post kommt. Tagesbänder (price) gibt es bar am Wagen, die tragen Helfer in der Zugtag-Liste ein.
 export const PRICE_ALL_IN = 100;
 export const ALL_IN_DAYS_BEFORE = 14; // letzter Buchungstag, so viele Tage vor dem ersten Zug
 const daysBeforeFirstTrain = (days) => new Date(Date.parse(`${TRAINS[0].date}T00:00:00Z`) - days * 86400000).toISOString().slice(0, 10);
 export const ALL_IN_UNTIL = daysBeforeFirstTrain(ALL_IN_DAYS_BEFORE);
-export const ON_SITE_EXTRA = 5; // Aufschlag für Nachzügler, die nach dem Anmeldeschluss zu den Helfern kommen
 export const CLOSE_HOUR = 20; // online anmelden bis zum Vorabend um diese Uhrzeit
 export const REFUND_DAYS_BEFORE = 14; // Geld zurück bis so viele Tage vor dem ersten Zug, für alle Züge. Danach nur noch tauschen oder weitergeben
 export const REFUND_UNTIL = daysBeforeFirstTrain(REFUND_DAYS_BEFORE);
@@ -24,7 +24,7 @@ export const CHANGE_DAYS_BEFORE = 2; // Tauschen, Weitergeben und Überweisen bi
 
 export const trainById = (id) => TRAINS.find((t) => t.id === id);
 
-// All-Inclusive-Gäste bekommen ein einziges Band, das für alle fünf Züge gilt.
+// Flat-Band-Gäste bekommen ein einziges Band, das für alle fünf Züge gilt.
 export const ALL_IN_BAND = { band: "Weiß", color: "#f8fafc" };
 /** Welches Band diese Person an diesem Zug bekommt. */
 export const bandFor = (trainId, person) => (person.allIn ? ALL_IN_BAND : trainById(trainId));
@@ -37,8 +37,7 @@ export const canAdd = (trainId, { today }) => daysUntil(trainId, today) >= 0;
 /** Online geht es nur bis zum Vorabend, danach tragen nur noch Helfer ein. */
 export const onlineOpen = (trainId, { today, late }) => daysUntil(trainId, today) >= (late ? 2 : 1);
 /** Preis, wenn man jetzt bucht. Er bleibt danach so, auch wenn erst später bezahlt wird. */
-export const trainPrice = (trainId, now) => trainById(trainId).price + (onlineOpen(trainId, now) ? 0 : ON_SITE_EXTRA);
-export const priceFor = (trainIds, allIn, now) => (allIn ? PRICE_ALL_IN : trainIds.reduce((sum, id) => sum + trainPrice(id, now), 0));
+export const trainPrice = (trainId) => trainById(trainId).price;
 export const canChange = (trainId, today) => daysUntil(trainId, today) >= CHANGE_DAYS_BEFORE;
 
 const entries = (person) => Object.entries(person.trains);
@@ -58,7 +57,7 @@ export const personDue = (person) => Math.max(0, totalPrice(person) - person.pai
 export const bookingDue = (booking) => booking.persons.reduce((sum, p) => sum + personDue(p), 0);
 export const fullName = (p) => `${p.firstName} ${p.lastName}`.trim();
 
-/** Alles noch nicht Bezahlte: einzelne Züge und das All-Inclusive-Paket (trainId null). */
+/** Alles noch nicht Bezahlte: einzelne Züge und das Flat-Band (trainId null). */
 export const openItems = (booking) =>
   booking.persons.flatMap((person) => [
     ...entries(person).filter(([, t]) => t.state === "open").map(([trainId, t]) => ({ person, trainId, pay: t.pay })),
@@ -87,9 +86,9 @@ export function canTransfer(booking, today, no) {
 
 export const allInOpen = (today) => today <= ALL_IN_UNTIL;
 
-/** Warum diese Person nicht (mehr) zu All-Inclusive wechseln kann, sonst null. */
+/** Warum diese Person nicht (mehr) zum Flat-Band wechseln kann, sonst null. */
 export function allInBlocked(state, person) {
-  if (person.allIn) return "All-Inclusive ist schon gewählt.";
+  if (person.allIn) return "Das Flat-Band ist schon gewählt.";
   if (!allInOpen(state.today)) return `Das ging nur bis ${ALL_IN_DAYS_BEFORE} Tage vor dem ersten Zug, weil das Band per Post kommt.`;
   if (person.given || Object.values(person.trains).some((t) => t.covered)) return "Geht nicht mehr, weil ein Platz weitergegeben wurde.";
   for (const t of TRAINS) {
@@ -130,7 +129,7 @@ function reserve(state, trainId, byHelper = false) {
   if (!canAdd(trainId, state)) fail(`${trainById(trainId).name} ist schon vorbei.`);
   if (!byHelper && !onlineOpen(trainId, state)) fail(`Online ging ${trainById(trainId).name} nur bis zum Vorabend um ${CLOSE_HOUR} Uhr.`);
   if (seatsLeft(state, trainId) < 1) fail(`${trainById(trainId).name} ist leider ausgebucht.`);
-  return { state: "open", price: trainPrice(trainId, state), band: null, covered: 0, pack: false };
+  return { state: "open", price: trainPrice(trainId), band: null, covered: 0, pack: false };
 }
 
 /** Neue Anmeldung. people: [{ firstName, lastName, allIn, trains: [id, …] }] */
@@ -182,12 +181,12 @@ function dropOpen(person, trainId) {
 function startAllIn(state, person) {
   for (const [id, t] of entries(person)) if (t.swapFrom) dropOpen(person, id);
   const blocked = allInBlocked(state, person);
-  if (blocked) fail(`All-Inclusive für ${fullName(person)} geht nicht: ${blocked}`);
+  if (blocked) fail(`Flat-Band für ${fullName(person)} geht nicht: ${blocked}`);
   for (const { id } of TRAINS) if (!person.trains[id]) person.trains[id] = { ...reserve(state, id), pack: true };
   person.allIn = { state: "open", sent: null };
 }
 
-/** Wechsel von einzelnen Zügen zu All-Inclusive, Bezahltes wird angerechnet. */
+/** Wechsel von einzelnen Zügen zum Flat-Band, Bezahltes wird angerechnet. */
 export function upgradeToAllIn(prev, token, personId, address) {
   const state = copy(prev);
   const booking = getBooking(state, token);
@@ -196,7 +195,7 @@ export function upgradeToAllIn(prev, token, personId, address) {
   startAllIn(state, person);
   settleIfCovered(person);
   startPayment(booking);
-  log(booking, `${fullName(person)}: All-Inclusive gewählt`);
+  log(booking, `${fullName(person)}: Flat-Band gewählt`);
   return { state, booking };
 }
 
@@ -209,9 +208,9 @@ export function cancelAllIn(prev, token, personId) {
   const state = copy(prev);
   const booking = getBooking(state, token);
   const person = getPerson(booking, personId);
-  if (person.allIn?.state !== "open") fail("All-Inclusive ist schon bezahlt. Du kannst es weitergeben.");
+  if (person.allIn?.state !== "open") fail("Das Flat-Band ist schon bezahlt. Du kannst es weitergeben.");
   dropAllIn(person);
-  log(booking, `${fullName(person)}: All-Inclusive entfernt (war nicht bezahlt)`);
+  log(booking, `${fullName(person)}: Flat-Band entfernt (war nicht bezahlt)`);
   dropEmpty(state);
   return { state, booking };
 }
@@ -235,7 +234,7 @@ export function removeOpenTrain(prev, token, personId, trainId) {
   const booking = getBooking(state, token);
   const person = getPerson(booking, personId);
   if (person.trains[trainId]?.state !== "open") fail("Bezahlte Züge kannst du tauschen oder weitergeben.");
-  if (person.allIn) fail("Der Zug gehört zu All-Inclusive. Entferne zuerst All-Inclusive.");
+  if (person.allIn) fail("Der Zug gehört zum Flat-Band. Entferne zuerst das Flat-Band.");
   dropOpen(person, trainId);
   log(booking, `${fullName(person)}: ${trainById(trainId).name} entfernt (war nicht bezahlt)`);
   dropEmpty(state);
@@ -344,7 +343,7 @@ function changeablePaid(state, person, trainId) {
   const train = person.trains[trainId];
   const { name } = trainById(trainId);
   if (train?.state !== "paid") fail(`${name} ist nicht bezahlt.`);
-  if (person.allIn) fail("All-Inclusive hat ein Band für alle fünf Züge und lässt sich nur ganz weitergeben.");
+  if (person.allIn) fail("Das Flat-Band gilt für alle fünf Züge und lässt sich nur ganz weitergeben.");
   if (train.swapTo) fail(`Der Tausch gegen ${trainById(train.swapTo).name} ist noch nicht bezahlt.`);
   if (train.band) fail(`Für ${name} ist das Band schon ausgegeben.`);
   if (!canChange(trainId, state.today)) fail(`Änderungen für ${name} gehen nur bis ${CHANGE_DAYS_BEFORE} Tage vorher.`);
@@ -395,19 +394,19 @@ export function passOn(prev, token, personId, trainId, name) {
   return { state, booking };
 }
 
-/** All-Inclusive wechselt ganz auf einen anderen Namen, das Band gibt der Gast selbst weiter. */
+/** Flat-Band wechselt ganz auf einen anderen Namen, das Band gibt der Gast selbst weiter. */
 export function passOnAllIn(prev, token, personId, name) {
   const state = copy(prev);
   const booking = getBooking(state, token);
   const person = getPerson(booking, personId);
-  if (person.allIn?.state !== "paid") fail("All-Inclusive ist noch nicht bezahlt.");
+  if (person.allIn?.state !== "paid") fail("Das Flat-Band ist noch nicht bezahlt.");
   if (!canChange(TRAINS[0].id, state.today)) fail(`Weitergeben geht nur bis ${CHANGE_DAYS_BEFORE} Tage vor dem ersten Zug.`);
   const firstName = cleanName(name.firstName);
   const lastName = cleanName(name.lastName);
   if (!firstName || !lastName) fail("Bitte Vor- und Nachnamen eintragen.");
   const before = fullName(person);
   Object.assign(person, { firstName, lastName });
-  log(booking, `All-Inclusive: von ${before} an ${fullName(person)} weitergegeben`);
+  log(booking, `Flat-Band: von ${before} an ${fullName(person)} weitergegeben`);
   return { state, booking };
 }
 
@@ -428,7 +427,7 @@ export function markSent(prev, token, by) {
   return { state, booking };
 }
 
-/** Hakt am Zugtag ab. Einzelne Züge: Band ausgegeben. All-Inclusive: Band gesehen. */
+/** Hakt am Zugtag ab. Einzelne Züge: Band ausgegeben. Flat-Band: Band gesehen. */
 export function setBand(prev, token, personId, trainId, given, by) {
   const state = copy(prev);
   const booking = getBooking(state, token);
@@ -517,5 +516,6 @@ export const summary = (state) => ({
 });
 
 // Nur diese Namen nimmt der Server an. createBooking ruft er selbst auf, weil es kein token hat.
-export const GUEST_ACTIONS = { addTrains, removeOpenTrain, upgradeToAllIn, cancelAllIn, swapTrain, passOn, passOnAllIn };
+// addTrains fehlt bei den Gästen mit Absicht: Einzelne Züge gibt es online nicht mehr zu kaufen.
+export const GUEST_ACTIONS = { removeOpenTrain, upgradeToAllIn, cancelAllIn, swapTrain, passOn, passOnAllIn };
 export const ADMIN_ACTIONS = { confirmPayment, undoPayment, markSent, setBand, setSeats, removeBooking, removeUnpaid };
