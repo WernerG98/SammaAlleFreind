@@ -26,6 +26,159 @@ function offerStatusLabel(interest) {
   return "–";
 }
 
+const CANCEL_REASON_LABELS = {
+  self: "selbst storniert",
+  admin: "von euch entfernt",
+  "admin-unpaid": "entfernt, weil unbezahlt",
+};
+
+function cancelReasonLabel(reason) {
+  return CANCEL_REASON_LABELS[reason] || reason;
+}
+
+function CancellationsView({ cancellations, registrations, eventId }) {
+  const [query, setQuery] = useState("");
+  const showAddress = cancellations.some((c) => c.address);
+  const showComments = cancellations.some((c) => c.comment);
+  const activeEmails = new Set(registrations.map((r) => r.email.toLowerCase()));
+
+  const filtered = cancellations.filter((c) => {
+    if (!query.trim()) return true;
+    const q = query.trim().toLowerCase();
+    return `${c.firstName} ${c.lastName}`.toLowerCase().includes(q) || c.email.toLowerCase().includes(q);
+  });
+
+  function exportCsv() {
+    const headers = [
+      "Vorname",
+      "Name",
+      "E-Mail",
+      "Slot",
+      "Bezahlt",
+      "Angemeldet am",
+      "Abgesagt am",
+      "Wie",
+      "Wieder angemeldet",
+      ...(showAddress ? ["Adresse"] : []),
+      ...(showComments ? ["Kommentar"] : []),
+    ];
+    const rows = filtered.map((c) => [
+      c.firstName,
+      c.lastName,
+      c.email,
+      c.busName,
+      c.paid ? "Ja" : "Nein",
+      formatDateTime(c.registeredAt),
+      formatDateTime(c.cancelledAt),
+      cancelReasonLabel(c.reason),
+      activeEmails.has(c.email.toLowerCase()) ? "Ja" : "Nein",
+      ...(showAddress ? [c.address || ""] : []),
+      ...(showComments ? [c.comment || ""] : []),
+    ]);
+    downloadCsv(`abgesagt-${eventId}.csv`, headers, rows);
+  }
+
+  const emptyText = cancellations.length === 0 ? "Noch niemand hat abgesagt." : "Keine Treffer für diese Suche.";
+
+  return (
+    <>
+      <p className="text-sm text-gray-400 mb-4">
+        Alle, die selbst storniert haben oder von euch entfernt wurden, mit den Daten ihrer Anmeldung.
+      </p>
+      <div className="flex flex-wrap items-center gap-2 mb-4">
+        <input
+          type="text"
+          placeholder="Suche nach Name oder E-Mail…"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+          className="w-full sm:w-72 border border-gray-700 bg-gray-900 text-gray-100 placeholder-gray-500 rounded px-3 py-2 text-sm focus:outline-none focus:border-teal-500"
+        />
+        <button
+          type="button"
+          onClick={exportCsv}
+          disabled={filtered.length === 0}
+          className="border border-gray-700 rounded px-3 py-2 text-sm text-gray-300 hover:bg-gray-800 disabled:opacity-50 whitespace-nowrap"
+        >
+          ⬇️ CSV exportieren
+        </button>
+      </div>
+
+      <div className="md:hidden space-y-2">
+        {filtered.map((c) => (
+          <div key={c.id} className="bg-gray-900 border border-gray-800 rounded-lg p-3 text-sm text-gray-200">
+            <p className="font-semibold break-words">
+              {c.firstName} {c.lastName}
+              {activeEmails.has(c.email.toLowerCase()) && (
+                <span className="ml-2 text-xs font-normal text-emerald-400">wieder angemeldet</span>
+              )}
+            </p>
+            <p className="text-xs text-gray-400 break-all">{c.email}</p>
+            <p className="text-xs text-gray-400 mt-1">
+              Slot: {c.busName || "–"} · Bezahlt: {c.paid ? "Ja" : "Nein"}
+            </p>
+            <p className="text-xs text-gray-400">Angemeldet: {formatDateTime(c.registeredAt)}</p>
+            <p className="text-xs text-gray-300">
+              Abgesagt: {formatDateTime(c.cancelledAt)}, {cancelReasonLabel(c.reason)}
+            </p>
+            {c.address && <p className="mt-2 text-xs text-gray-300">📮 {c.address}</p>}
+            {c.comment && (
+              <p className="mt-2 text-xs whitespace-pre-wrap text-gray-300 bg-gray-800/60 rounded p-2">{c.comment}</p>
+            )}
+          </div>
+        ))}
+        {filtered.length === 0 && <p className="text-gray-400 py-4">{emptyText}</p>}
+      </div>
+
+      <div className="hidden md:block bg-gray-900 border border-gray-800 rounded-lg overflow-x-auto">
+        <table className="w-full text-sm min-w-[640px]">
+          <thead className="bg-gray-800 text-left text-gray-500">
+            <tr>
+              <th className="px-4 py-2 font-semibold">Name</th>
+              <th className="px-4 py-2 font-semibold">E-Mail</th>
+              <th className="px-4 py-2 font-semibold">Slot</th>
+              <th className="px-4 py-2 font-semibold">Bezahlt</th>
+              <th className="px-4 py-2 font-semibold">Angemeldet</th>
+              <th className="px-4 py-2 font-semibold">Abgesagt</th>
+              <th className="px-4 py-2 font-semibold">Wie</th>
+              {showAddress && <th className="px-4 py-2 font-semibold">Adresse</th>}
+              {showComments && <th className="px-4 py-2 font-semibold">Kommentar</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {filtered.map((c) => (
+              <tr key={c.id} className="border-t border-gray-800 text-gray-200">
+                <td className="px-4 py-2">
+                  {c.firstName} {c.lastName}
+                  {activeEmails.has(c.email.toLowerCase()) && (
+                    <span className="block text-xs text-emerald-400">wieder angemeldet</span>
+                  )}
+                </td>
+                <td className="px-4 py-2">{c.email}</td>
+                <td className="px-4 py-2 text-gray-400">{c.busName || "–"}</td>
+                <td className="px-4 py-2">{c.paid ? "Ja" : "Nein"}</td>
+                <td className="px-4 py-2 whitespace-nowrap text-xs text-gray-400">{formatDateTime(c.registeredAt)}</td>
+                <td className="px-4 py-2 whitespace-nowrap text-xs text-gray-300">{formatDateTime(c.cancelledAt)}</td>
+                <td className="px-4 py-2 text-xs text-gray-400">{cancelReasonLabel(c.reason)}</td>
+                {showAddress && (
+                  <td className="px-4 py-2 max-w-[220px] text-gray-300">
+                    {c.address || <span className="text-gray-600">–</span>}
+                  </td>
+                )}
+                {showComments && (
+                  <td className="px-4 py-2 max-w-[220px] whitespace-pre-wrap text-gray-300">
+                    {c.comment || <span className="text-gray-600">–</span>}
+                  </td>
+                )}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+        {filtered.length === 0 && <p className="text-gray-500 px-4 py-6">{emptyText}</p>}
+      </div>
+    </>
+  );
+}
+
 function AssignBusControl({ busStats, assigning, onAssign }) {
   const [selected, setSelected] = useState("");
   // Admins dürfen in jeden Slot zuweisen: auch in noch nicht öffentlich buchbare und,
@@ -191,6 +344,7 @@ export default function RegistrationsPage() {
 
   const registrations = data?.registrations || [];
   const interests = data?.interests || [];
+  const cancellations = data?.cancellations || [];
   const showComments = Boolean(event?.commentsEnabled) || registrations.some((r) => r.comment);
   const showAddress = Boolean(event?.addressRequired) || registrations.some((r) => r.address);
 
@@ -432,6 +586,7 @@ export default function RegistrationsPage() {
 
   const waitlistLabel = event?.collectInterest ? "Wer wär dabei" : "Warteliste";
   const onWaitlist = busFilter === "waitlist";
+  const onCancellations = busFilter === "cancelled";
 
   return (
     <div>
@@ -439,7 +594,11 @@ export default function RegistrationsPage() {
         ← Zurück zur Übersicht
       </Link>
       <h1 className="text-2xl font-bold mt-2 mb-6 text-gray-100">
-        {onWaitlist ? `${waitlistLabel} (${interests.length})` : `Anmeldungen (${registrations.length})`}
+        {onCancellations
+          ? `Abgesagt (${cancellations.length})`
+          : onWaitlist
+            ? `${waitlistLabel} (${interests.length})`
+            : `Anmeldungen (${registrations.length})`}
       </h1>
 
       {error && <p className="text-red-400 mb-4">{error}</p>}
@@ -490,9 +649,23 @@ export default function RegistrationsPage() {
           <span aria-hidden="true">✋</span>
           {waitlistLabel} ({interests.length})
         </button>
+        <button
+          type="button"
+          onClick={() => setBusFilter("cancelled")}
+          className={`text-xs px-3 py-1.5 rounded-full border flex items-center gap-1 ${
+            onCancellations
+              ? "bg-teal-600 text-white border-teal-600"
+              : "bg-gray-900 text-gray-300 border-gray-700"
+          }`}
+        >
+          <span aria-hidden="true">↩️</span>
+          Abgesagt ({cancellations.length})
+        </button>
       </div>
 
-      {onWaitlist ? (
+      {onCancellations ? (
+        <CancellationsView cancellations={cancellations} registrations={registrations} eventId={id} />
+      ) : onWaitlist ? (
         <>
           <div className="flex flex-wrap items-center gap-2 mb-4">
             <input
@@ -712,7 +885,7 @@ export default function RegistrationsPage() {
                   <button
                     type="button"
                     disabled={pendingId === reg.id}
-                    onClick={() => setToRemove({ id: reg.id, label: `${reg.firstName} ${reg.lastName}` })}
+                    onClick={() => setToRemove({ id: reg.id, label: `${reg.firstName} ${reg.lastName}`, isRegistration: true })}
                     className={`${compactDangerButtonClass} ml-auto`}
                   >
                     Entfernen
@@ -791,7 +964,7 @@ export default function RegistrationsPage() {
                       <button
                         type="button"
                         disabled={pendingId === reg.id}
-                        onClick={() => setToRemove({ id: reg.id, label: `${reg.firstName} ${reg.lastName}` })}
+                        onClick={() => setToRemove({ id: reg.id, label: `${reg.firstName} ${reg.lastName}`, isRegistration: true })}
                         className={compactDangerButtonClass}
                       >
                         Entfernen
@@ -826,7 +999,7 @@ export default function RegistrationsPage() {
       <ConfirmDialog
         open={!!toRemove}
         title="Person entfernen?"
-        message={`${toRemove?.label} wird entfernt und erhält eine Info-E-Mail darüber. Das kann nicht rückgängig gemacht werden.`}
+        message={`${toRemove?.label} wird entfernt und erhält eine Info-E-Mail darüber. Das kann nicht rückgängig gemacht werden.${toRemove?.isRegistration ? ' Unter "Abgesagt" bleibt die Person sichtbar.' : ""}`}
         onConfirm={confirmRemove}
         onCancel={() => setToRemove(null)}
       />
@@ -853,8 +1026,8 @@ export default function RegistrationsPage() {
         title="Bist du dir wirklich sicher?"
         message={
           bulkRemoveMode === "unpaid"
-            ? "Das kann nicht rückgängig gemacht werden. Alle unbezahlten Anmeldungen für diese Veranstaltung werden endgültig gelöscht."
-            : "Das kann nicht rückgängig gemacht werden. Alle Anmeldungen für diese Veranstaltung werden endgültig gelöscht."
+            ? 'Das kann nicht rückgängig gemacht werden. Alle unbezahlten Anmeldungen für diese Veranstaltung werden entfernt und stehen danach nur noch unter "Abgesagt".'
+            : 'Das kann nicht rückgängig gemacht werden. Alle Anmeldungen für diese Veranstaltung werden entfernt und stehen danach nur noch unter "Abgesagt".'
         }
         confirmLabel={bulkRemoving ? "Wird entfernt…" : "Endgültig entfernen"}
         confirmDisabled={bulkRemoving}

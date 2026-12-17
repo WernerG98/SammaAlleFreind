@@ -1,4 +1,5 @@
 import { prisma } from "../../_lib/db.js";
+import { deleteRegistrationsWithLog } from "../../_lib/cancellations.js";
 import { recordSeatReleasesSafely } from "../../_lib/waitlist.js";
 import { requireAdmin } from "../../_lib/auth.js";
 import { sendEmail, buildRegistrationRemovedHtml } from "../../_lib/email.js";
@@ -21,7 +22,7 @@ export default async function handler(req, res) {
   }
 
   if (req.method === "GET") {
-    const [registrations, interests] = await Promise.all([
+    const [registrations, interests, cancellations] = await Promise.all([
       prisma.registration.findMany({
         where: { eventId },
         include: { bus: true },
@@ -32,19 +33,20 @@ export default async function handler(req, res) {
         include: { bus: true },
         orderBy: { createdAt: "asc" },
       }),
+      prisma.cancellation.findMany({ where: { eventId }, orderBy: { cancelledAt: "desc" } }),
     ]);
 
-    return res.status(200).json({ registrations, interests });
+    return res.status(200).json({ registrations, interests, cancellations });
   }
 
   if (req.method === "DELETE") {
     const where = req.query.unpaidOnly === "1" ? { eventId, paid: false } : { eventId };
-    const registrations = await prisma.registration.findMany({ where });
+    const registrations = await prisma.registration.findMany({ where, include: { bus: true } });
     if (registrations.length === 0) {
       return res.status(200).json({ removed: 0 });
     }
 
-    await prisma.registration.deleteMany({ where });
+    await deleteRegistrationsWithLog(registrations, req.query.unpaidOnly === "1" ? "admin-unpaid" : "admin");
     await recordSeatReleasesSafely(registrations.map((r) => ({ eventId: r.eventId, busId: r.busId })));
 
     for (const registration of registrations) {

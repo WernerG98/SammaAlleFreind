@@ -129,6 +129,11 @@ export default function DatenschutzPage() {
           Veranstaltung erforderlich ist, oder bis du der Speicherung widersprichst bzw. deine Löschung
           verlangst. Newsletter-Daten werden bis zur Abmeldung gespeichert.
         </p>
+        <p className="mt-2">
+          Sagst du eine Anmeldung ab oder wirst du von der Teilnehmerliste genommen, bewahren wir die Angaben
+          dieser Anmeldung (zum Beispiel für Rückfragen oder eine Rückerstattung) noch bis eine Woche nach der
+          Veranstaltung auf. Dann werden sie zusammen mit allen anderen Anmeldedaten der Veranstaltung gelöscht.
+        </p>
       </section>
 
       <section>

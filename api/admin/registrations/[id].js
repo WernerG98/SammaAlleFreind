@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { recordSeatReleasesSafely } from "../../_lib/waitlist.js";
 import { prisma } from "../../_lib/db.js";
+import { deleteRegistrationsWithLog } from "../../_lib/cancellations.js";
 import { requireAdmin } from "../../_lib/auth.js";
 import {
   sendEmail,
@@ -149,14 +150,14 @@ export default async function handler(req, res) {
   if (req.method === "DELETE") {
     const registration = await prisma.registration.findUnique({
       where: { id },
-      include: { event: true },
+      include: { event: true, bus: true },
     });
 
     if (registration) {
       if (session.role === "external" && !registration.event.isExternal) {
         return res.status(403).json({ error: "Dafür fehlen dir die Berechtigungen." });
       }
-      await prisma.registration.delete({ where: { id } });
+      await deleteRegistrationsWithLog([registration], "admin");
       await recordSeatReleasesSafely([{ eventId: registration.eventId, busId: registration.busId }]);
       await sendEmail({
         to: registration.email,

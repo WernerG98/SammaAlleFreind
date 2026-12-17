@@ -46,6 +46,7 @@ model Event {
   registrations Registration[]
   interests     EventInterest[]
   seatReleases  SeatRelease[]
+  cancellations Cancellation[]
   fasching      Fasching?
 }
 
@@ -119,6 +120,28 @@ model SeatRelease {
   event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
 
   @@index([closedAt, releasedAt])
+}
+
+// Wer abgesagt hat oder entfernt wurde: eine Kopie der Anmeldung zum Nachsehen im Admin-Bereich.
+// Wird mit der Veranstaltung gelöscht (7 Tage nach dem Ende), wie die Anmeldungen selbst.
+model Cancellation {
+  id           String    @id @default(cuid())
+  eventId      String
+  busName      String
+  firstName    String
+  lastName     String
+  email        String
+  address      String?
+  comment      String?
+  paid         Boolean   @default(false)
+  paidAt       DateTime?
+  registeredAt DateTime
+  cancelledAt  DateTime  @default(now())
+  reason       String // "self" = selbst storniert, "admin" = entfernt, "admin-unpaid" = als unbezahlt entfernt
+
+  event Event @relation(fields: [eventId], references: [id], onDelete: Cascade)
+
+  @@index([eventId])
 }
 
 // Wird nicht mehr benutzt: Fasching läuft seit 14.12.2026 als normale Veranstaltung.

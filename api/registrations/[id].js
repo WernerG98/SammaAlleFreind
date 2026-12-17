@@ -1,6 +1,7 @@
 import crypto from "node:crypto";
 import { recordSeatReleasesSafely } from "../_lib/waitlist.js";
 import { prisma } from "../_lib/db.js";
+import { deleteRegistrationsWithLog } from "../_lib/cancellations.js";
 import {
   sendEmail,
   buildCancelRequestHtml,
@@ -157,7 +158,7 @@ export default async function handler(req, res) {
       return res.status(404).json({ error: "Ungültiger oder bereits verwendeter Stornierungslink." });
     }
 
-    await prisma.registration.delete({ where: { id: registration.id } });
+    await deleteRegistrationsWithLog([registration], "self");
     await recordSeatReleasesSafely([{ eventId: registration.eventId, busId: registration.busId }]);
 
     await sendEmail({
